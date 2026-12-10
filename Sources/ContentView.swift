@@ -25,15 +25,10 @@ struct ContentView: View {
                 } else if game.gameState == .paused {
                     overlayCard(title: "SAFARI PAUSED", subtitle: "Take a breather, ranger.", reason: nil, button: "RESUME SAFARI", action: game.resume)
                 } else if case .gameOver(let reason) = game.gameState {
-                    overlayCard(title: "RUN OVER", subtitle: "The animals had other plans.", reason: reason, button: "RUN AGAIN", action: game.start)
+                    overlayCard(title: "GREAT RUN!", subtitle: "Your zoo friends loved that!", reason: reason, button: "CHOOSE ANIMALS", action: game.returnToSelection)
                 } else if game.gameState == .playing {
                     gameplayHUD(bottomInset: geometry.safeAreaInsets.bottom)
                 }
-
-                Rectangle()
-                    .fill(Color.red.opacity(game.damageFlashOpacity))
-                    .allowsHitTesting(false)
-                    .animation(.easeOut(duration: 0.4), value: game.damageFlashOpacity)
 
                 KeyboardCapture { key in game.handleKey(key) }
                     .frame(width: 1, height: 1)
@@ -46,34 +41,41 @@ struct ContentView: View {
     }
 
     private var menuOverlay: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            VStack(spacing: 8) {
-                Text("🦁  ZOO  🦒")
-                    .font(.system(size: 38, weight: .black, design: .rounded))
+        VStack(spacing: 12) {
+            Spacer(minLength: 4)
+            VStack(spacing: 4) {
+                Text("🦁  ZOO FEED RUN  🦒")
+                    .font(.system(size: 27, weight: .black, design: .rounded))
                     .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
-                Text("FEED RUN")
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
-                    .tracking(3)
-                    .foregroundStyle(LinearGradient(colors: [.white, Color(red: 1, green: 0.83, blue: 0.25)], startPoint: .top, endPoint: .bottom))
-                    .shadow(color: .orange.opacity(0.55), radius: 12, y: 4)
-                Text("Feed the wild. Keep on running!")
-                    .font(.subheadline.weight(.bold))
+                Text("Choose your zoo friends!")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.9))
             }
-            .padding(.bottom, 8)
-            .scaleEffect(logoBounced ? 1.035 : 1)
+            .scaleEffect(logoBounced ? 1.025 : 1)
             .animation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true), value: logoBounced)
-            HStack(spacing: 7) {
-                legend("🦁", "🥩", "LION")
-                legend("🐒", "🍌", "MONKEY")
-                legend("🐘", "🍎", "ELEPHANT")
-                legend("🦒", "🌿", "GIRAFFE")
+
+            HStack {
+                statPill("Selected: \(game.selectedAnimals.count) / 4", icon: "pawprint.fill", tint: Color(red: 0.52, green: 1, blue: 0.66))
+                Spacer()
+                statPill("BEST \(game.highScore)", icon: "trophy.fill", tint: .yellow)
             }
-            .padding(12)
-            .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.35), lineWidth: 2))
-            statPill("BEST  \(game.highScore)", icon: "trophy.fill", tint: .yellow)
+            .padding(.horizontal, 4)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 9) {
+                ForEach(AnimalType.allCases, id: \.self) { animal in
+                    animalCard(animal)
+                }
+            }
+            .padding(.horizontal, 4)
+
+            if let message = game.lastBannerMessage {
+                Text(message)
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
             Button(action: game.start) {
                 HStack(spacing: 9) {
                     Text("PLAY!")
@@ -82,27 +84,61 @@ struct ContentView: View {
                 .font(.system(size: 23, weight: .black, design: .rounded))
                 .tracking(1)
                 .foregroundStyle(Color(red: 0.28, green: 0.2, blue: 0.08))
-                .frame(maxWidth: 280).padding(.vertical, 17)
+                .frame(maxWidth: 280).padding(.vertical, 14)
                 .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.34), Color(red: 1, green: 0.66, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 3))
                 .shadow(color: .black.opacity(0.3), radius: 0, y: 6)
             }
             .buttonStyle(BouncyButtonStyle())
-            Spacer()
-            Text("SWIPE OR TAP ARROWS TO MOVE · FEED WITH THE BUTTONS")
-                .font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(0.7).foregroundStyle(.white.opacity(0.84))
-                .padding(.bottom, 12)
+            Text("Swipe to change lanes · Tap a treat to feed!")
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.84))
+            Spacer(minLength: 8)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 18)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
         .onAppear { logoBounced = true }
     }
 
-    private func legend(_ animal: String, _ food: String, _ name: String) -> some View {
-        VStack(spacing: 4) {
-            Text(animal + " " + food).font(.system(size: 20))
-            Text(name).font(.system(size: 8, weight: .black)).foregroundStyle(.white.opacity(0.8))
+    private func animalCard(_ animal: AnimalType) -> some View {
+        let isSelected = game.selectedAnimals.contains(animal)
+        let swatch = animal.colorComponents
+        let tint = Color(red: swatch.red, green: swatch.green, blue: swatch.blue)
+        return Button {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.62)) {
+                game.toggleAnimal(animal)
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(animal.emoji).font(.system(size: 31))
+                    .scaleEffect(isSelected ? 1.08 : 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(animal.title)
+                        .font(.system(size: 14, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                    HStack(spacing: 3) {
+                        Image(uiImage: NodeFactory.foodIconImage(animal.food))
+                            .resizable().scaledToFit().frame(width: 20, height: 20)
+                        Text(animal.food.title)
+                            .font(.system(size: 9, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 21, weight: .black))
+                    .foregroundStyle(isSelected ? Color(red: 0.45, green: 1, blue: 0.62) : .white.opacity(0.5))
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 66)
+            .background(isSelected ? tint.opacity(0.72) : .black.opacity(0.33), in: RoundedRectangle(cornerRadius: 17))
+            .overlay(RoundedRectangle(cornerRadius: 17).stroke(isSelected ? .white : tint.opacity(0.7), lineWidth: isSelected ? 3 : 1.5))
+            .shadow(color: isSelected ? tint.opacity(0.5) : .clear, radius: 8)
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(BouncyButtonStyle())
+        .accessibilityLabel("\(animal.title), favorite treat: \(animal.food.title), \(isSelected ? "selected" : "not selected")")
+        .accessibilityHint("Select between one and four animals.")
     }
 
     private func gameplayHUD(bottomInset: CGFloat) -> some View {
@@ -110,6 +146,17 @@ struct ContentView: View {
             HStack(alignment: .top) {
                 statPill("SCORE  \(game.score)", icon: "star.fill", tint: .yellow)
                 Spacer()
+                Button(action: game.cycleSpeed) {
+                    Text("\(Int(game.speedMultiplier))x")
+                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 48, minHeight: 38)
+                        .background(LinearGradient(colors: [Color(red: 0.57, green: 0.28, blue: 0.91), Color(red: 0.28, green: 0.42, blue: 0.94)], startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.85), lineWidth: 2))
+                        .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
+                }
+                .buttonStyle(BouncyButtonStyle())
+                .accessibilityLabel("Speed \(Int(game.speedMultiplier)) times. Tap to change speed.")
                 HStack(spacing: 3) {
                     ForEach(0..<3, id: \.self) { index in
                         Image(systemName: index < game.lives ? "heart.fill" : "heart")
@@ -133,22 +180,23 @@ struct ContentView: View {
             .padding(.top, 5)
 
             HStack(spacing: 9) {
-                Text("COMBO  ×\(game.combo)  ·  MULTI ×\(game.scoreMultiplier)")
+                Text("⭐ \(game.happyZooStars)  \(game.encouragement)")
                     .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.45))
+                    .lineLimit(1)
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.black.opacity(0.2))
                         Capsule()
                             .fill(LinearGradient(colors: [.pink, .orange, .yellow, .green, .cyan], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: proxy.size.width * CGFloat(game.combo) / 5)
-                            .shadow(color: .yellow.opacity(game.combo > 2 ? 0.75 : 0), radius: 6)
+                            .frame(width: proxy.size.width * CGFloat(game.stickerProgress) / 5)
+                            .shadow(color: .yellow.opacity(game.stickerProgress > 2 ? 0.75 : 0), radius: 6)
                     }
                 }
                 .frame(height: 10)
             }
             .padding(.horizontal, 18).padding(.top, 8)
-            .animation(.spring(response: 0.35), value: game.combo)
+            .animation(.spring(response: 0.35), value: game.stickerProgress)
 
             if let message = game.lastBannerMessage {
                 Text(message).font(.caption.weight(.bold)).lineLimit(1)
@@ -167,12 +215,13 @@ struct ContentView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 14)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 5) {
                 ForEach(FoodType.allCases, id: \.self) { food in
                     Button { game.throwFood(food) } label: {
                         VStack(spacing: 5) {
-                            Text(foodEmoji(food)).font(.system(size: 25))
-                            Text(food.title.uppercased()).font(.system(size: 9, weight: .black)).tracking(0.5)
+                            Image(uiImage: NodeFactory.foodIconImage(food))
+                                .resizable().scaledToFit().frame(width: 38, height: 38)
+                            Text(food.title.uppercased()).font(.system(size: 8, weight: .black, design: .rounded)).tracking(0.2).lineLimit(1).minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 68)
@@ -202,21 +251,13 @@ struct ContentView: View {
         .accessibilityLabel(direction < 0 ? "Move left" : "Move right")
     }
 
-    private func foodEmoji(_ food: FoodType) -> String {
-        switch food {
-        case .meat: "🥩"
-        case .banana: "🍌"
-        case .apple: "🍎"
-        case .leaves: "🌿"
-        }
-    }
-
     private func foodColor(_ food: FoodType) -> Color {
         switch food {
         case .meat: Color(red: 0.72, green: 0.20, blue: 0.20)
         case .banana: Color(red: 0.78, green: 0.57, blue: 0.10)
         case .apple: Color(red: 0.18, green: 0.53, blue: 0.28)
         case .leaves: Color(red: 0.08, green: 0.49, blue: 0.42)
+        case .carrot: Color(red: 0.96, green: 0.39, blue: 0.10)
         }
     }
 
@@ -251,6 +292,14 @@ struct ContentView: View {
                 }
                 .buttonStyle(BouncyButtonStyle())
                 .padding(.top, 5)
+                if game.gameState == .paused {
+                    Button("CHOOSE ANIMALS") {
+                        game.returnToSelection()
+                    }
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.top, 2)
+                }
             }
             .padding(26).frame(maxWidth: 350)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28))
@@ -342,7 +391,7 @@ private struct KeyboardCapture: UIViewRepresentable {
             case .keyboardRightArrow: onKey?("right")
             default:
                 let characters = key.charactersIgnoringModifiers
-                if ["1", "2", "3", "4"].contains(characters) {
+                if ["1", "2", "3", "4", "5"].contains(characters) {
                     onKey?(characters)
                 } else {
                     super.pressesBegan(presses, with: event)

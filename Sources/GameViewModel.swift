@@ -11,9 +11,13 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var lives = 3
     @Published private(set) var animalsFed = 0
     @Published private(set) var treatsThrown = 0
+    @Published private(set) var selectedAnimals = AnimalType.defaultSelection
+    @Published private(set) var speedMultiplier = 1.0
+    @Published private(set) var happyZooStars = 0
+    @Published private(set) var stickerProgress = 0
+    @Published private(set) var encouragement = "Pick your zoo friends!"
     @Published private(set) var gameState: GameState = .menu
     @Published var lastBannerMessage: String?
-    @Published var damageFlashOpacity = 0.0
     @Published private(set) var scoreMultiplier = 1
 
     let scene = GameScene()
@@ -30,20 +34,58 @@ final class GameViewModel: ObservableObject {
                 self?.handle(event)
             }
         }
+        NodeFactory.prewarmFoodImages()
         prepareAudio()
     }
 
     func start() {
+        guard !selectedAnimals.isEmpty else { return }
         score = 0
         combo = 0
         lives = 3
         animalsFed = 0
         treatsThrown = 0
+        happyZooStars = 0
+        stickerProgress = 0
+        encouragement = "Let's feed some friends!"
         lastBannerMessage = nil
-        damageFlashOpacity = 0
         gameState = .playing
-        scene.startRun()
+        scene.startRun(animals: AnimalType.allCases.filter { selectedAnimals.contains($0) }, speedMultiplier: speedMultiplier)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    func toggleAnimal(_ animal: AnimalType) {
+        guard gameState == .menu else { return }
+        if selectedAnimals.contains(animal) {
+            guard selectedAnimals.count > 1 else {
+                showBanner("Choose at least one zoo friend!")
+                return
+            }
+            selectedAnimals.remove(animal)
+        } else {
+            guard selectedAnimals.count < 4 else {
+                showBanner("You can choose up to 4 friends!")
+                return
+            }
+            selectedAnimals.insert(animal)
+        }
+        playChime()
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
+    func cycleSpeed() {
+        let speeds = [1.0, 2.0, 3.0, 4.0]
+        let next = (speeds.firstIndex(of: speedMultiplier).map { $0 + 1 } ?? 0) % speeds.count
+        speedMultiplier = speeds[next]
+        scene.setSpeedMultiplier(speedMultiplier)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    func returnToSelection() {
+        scene.stopRun()
+        store.record(score: score, animalsFed: animalsFed)
+        highScore = store.highScore
+        gameState = .menu
     }
 
     func pause() {
@@ -78,6 +120,7 @@ final class GameViewModel: ObservableObject {
         case "2": throwFood(.banana)
         case "3": throwFood(.apple)
         case "4": throwFood(.leaves)
+        case "5": throwFood(.carrot)
         default: break
         }
     }
@@ -92,29 +135,29 @@ final class GameViewModel: ObservableObject {
             animalsFed += 1
             combo = min(5, combo + 1)
             score += 100 + max(0, combo - 1) * 25
-            showBanner("\(animal.title) fed! +\(100 + max(0, combo - 1) * 25)")
+            stickerProgress += 1
+            if stickerProgress == 5 {
+                stickerProgress = 0
+                happyZooStars += 1
+            }
+            encouragement = animalsFed.isMultiple(of: 10) ? "SUPER FEEDER!" : animalsFed.isMultiple(of: 3) ? "GREAT JOB!" : "YUM!"
+            showBanner("\(encouragement) \(animal.title) is happy! +\(100 + max(0, combo - 1) * 25)")
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             playChime()
-        case .damage(let reason):
-            lives -= 1
+        case .damage(_):
+            lives = max(0, lives - 1)
             combo = 0
-            showBanner(reason)
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-            withAnimation(.easeIn(duration: 0.08)) {
-                damageFlashOpacity = 0.82
+            encouragement = "No worries - try the next treat!"
+            showBanner(encouragement)
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            if lives == 0 {
+                lives = 3
+                happyZooStars += 1
+                playChime()
             }
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 100_000_000)
-                withAnimation(.easeOut(duration: 0.55)) {
-                    self?.damageFlashOpacity = 0
-                }
-            }
-            if lives <= 0 {
-                scene.stopRun()
-                gameState = .gameOver(reason: reason)
-                store.record(score: score, animalsFed: animalsFed)
-                highScore = store.highScore
-            }
+        case .encouragement(let message):
+            encouragement = message
+            showBanner(message)
         }
     }
 
@@ -128,6 +171,10 @@ final class GameViewModel: ObservableObject {
     }
 
     private func prepareAudio() {
+        audioReady = false
+        audioEngine = nil
+        chimePlayer = nil
+        chimeBuffer = nil
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])

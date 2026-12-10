@@ -5,7 +5,6 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     private struct Projectile {
         let node: SCNNode
         let type: FoodType
-        let lane: Lane
         var age: Float
     }
 
@@ -15,6 +14,8 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     private let player = NodeFactory.makePlayer()
     private var tracks: [SCNNode] = []
     private var clouds: [SCNNode] = []
+    private var selectedAnimals: [AnimalType] = AnimalType.allCases
+    private var nextAnimalIndex = 0
     private var animals: [(node: SCNNode, type: AnimalType, lane: Lane, hit: Bool)] = []
     private var projectiles: [Projectile] = []
     private var targetLane: Lane = .center
@@ -22,7 +23,8 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     private var elapsed: TimeInterval = 0
     private var spawnTimer: TimeInterval = 1.2
     private var scoreTimer: TimeInterval = 0
-    private var runSpeed: Float = 14
+    private var runSpeed: Float = 8.5
+    private var speedMultiplier: Float = 1
     private var combo = 0
     private var running = false
     private var trauma: Float = 0
@@ -99,14 +101,18 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         }
     }
 
-    func startRun() {
+    func startRun(animals: [AnimalType], speedMultiplier: Double) {
         clearRun()
+        selectedAnimals = animals
+        self.speedMultiplier = Float(speedMultiplier)
         running = true
         player.isHidden = false
+        player.speed = CGFloat(speedMultiplier)
     }
 
     func resumeRun() {
         running = true
+        player.speed = CGFloat(speedMultiplier)
     }
 
     func stopRun() {
@@ -117,66 +123,82 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         targetLane = targetLane.moved(by: direction)
     }
 
+    func setSpeedMultiplier(_ multiplier: Double) {
+        speedMultiplier = Float(multiplier)
+        player.speed = CGFloat(multiplier)
+        for animal in animals {
+            animal.node.speed = CGFloat(multiplier)
+        }
+        for projectile in projectiles {
+            projectile.node.speed = CGFloat(multiplier)
+        }
+    }
+
     func throwFood(_ food: FoodType) {
         guard running else { return }
         let projectile = NodeFactory.makeFood(food)
+        projectile.speed = CGFloat(speedMultiplier)
         projectile.position = SCNVector3(targetLane.position, 1.2, 0.25)
         projectile.eulerAngles.x = -.pi / 2
         projectile.runAction(.repeatForever(.rotateBy(x: 0, y: 0, z: .pi * 2, duration: 0.35)))
         rootNode.addChildNode(projectile)
-        projectiles.append(Projectile(node: projectile, type: food, lane: targetLane, age: 0))
+        projectiles.append(Projectile(node: projectile, type: food, age: 0))
     }
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         let delta = min(0.05, max(0, lastTime == 0 ? 0 : time - lastTime))
         lastTime = time
         guard running, delta > 0 else { return }
+        let frameDelta = Float(delta) * speedMultiplier
         elapsed += delta
-        runSpeed = min(30, 14 + Float(elapsed / 16) * 1.2)
+        runSpeed = min(18, 8.5 + Float(elapsed / 16) * 0.75)
 
-        let response = 1 - exp(-Float(delta) * 11)
+        let response = 1 - exp(-frameDelta * 11)
         player.position.x += (targetLane.position - player.position.x) * response
         let laneDelta = targetLane.position - player.position.x
         player.eulerAngles.z = -laneDelta * 0.055
         cameraNode.position.x += (player.position.x * 0.55 - cameraNode.position.x) * response
-        cameraNode.camera?.fieldOfView = CGFloat(58 + min(5, (runSpeed - 14) * 0.25))
-        cameraNode.eulerAngles.x = -0.34 - (runSpeed - 14) * 0.0015
+        cameraNode.camera?.fieldOfView = CGFloat(58 + min(5, (runSpeed - 8.5) * 0.25))
+        cameraNode.eulerAngles.x = -0.34 - (runSpeed - 8.5) * 0.0015
         let shake = trauma * trauma
         cameraNode.position.x += Float.random(in: -1...1) * shake * 0.14
         cameraNode.position.y = 5.2 + Float.random(in: -1...1) * shake * 0.12
-        trauma = max(0, trauma - Float(delta) * 1.8)
+        trauma = max(0, trauma - frameDelta * 1.8)
 
         for track in tracks {
-            track.position.z += runSpeed * Float(delta)
+            track.position.z += runSpeed * frameDelta
             if track.position.z > 28 {
                 track.position.z -= 112
             }
         }
         for cloud in clouds {
-            cloud.position.x += Float(delta) * 0.38
+            cloud.position.x += frameDelta * 0.38
             if cloud.position.x > 18 {
                 cloud.position.x = -18
             }
         }
-        spawnTimer -= delta
+        spawnTimer -= TimeInterval(frameDelta)
         if spawnTimer <= 0 {
             spawnAnimal()
             spawnTimer = max(0.72, 1.8 - elapsed / 90)
         }
-        scoreTimer += delta
+        scoreTimer += TimeInterval(frameDelta)
         if scoreTimer >= 0.25 {
             scoreTimer = 0
             let tier = min(5, 1 + Int(elapsed / 35))
-            onEvent?(.progress(score: Int(elapsed * Double(runSpeed) * Double(tier)), multiplier: tier))
+            onEvent?(.progress(score: Int(elapsed * Double(runSpeed) * Double(speedMultiplier) * Double(tier)), multiplier: tier))
         }
-        updateAnimals(delta: Float(delta))
-        updateProjectiles(delta: Float(delta))
+        updateAnimals(delta: frameDelta)
+        updateProjectiles(delta: frameDelta)
     }
 
     private func spawnAnimal() {
         let lane = Lane.allCases.randomElement(using: &random) ?? .center
-        let type = AnimalType.allCases.randomElement(using: &random) ?? .lion
+        guard !selectedAnimals.isEmpty else { return }
+        let type = selectedAnimals[nextAnimalIndex % selectedAnimals.count]
+        nextAnimalIndex += 1
         let node = NodeFactory.makeAnimal(type)
+        node.speed = CGFloat(speedMultiplier)
         node.position = SCNVector3(lane.position, 0, -58)
         rootNode.addChildNode(node)
         animals.append((node, type, lane, false))
@@ -211,8 +233,8 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
             var collision: Int?
             for animalIndex in animals.indices where !animals[animalIndex].hit {
                 let animal = animals[animalIndex]
-                if animal.lane == projectile.lane,
-                   abs(animal.node.position.z - projectile.node.position.z) < 1.6,
+                if abs(animal.node.position.x - projectile.node.position.x) < 2.55,
+                   abs(animal.node.position.z - projectile.node.position.z) < 2.6,
                    abs(projectile.node.position.y - 1.2) < 1.6 {
                     collision = animalIndex
                     break
@@ -227,16 +249,9 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
                     onEvent?(.correctFeed(animal: animal.type))
                     celebrate(animal.node)
                     animals[animalIndex].hit = true
-                    animals[animalIndex].node.runAction(.sequence([
-                        .group([.scale(to: 0.01, duration: 0.32), .rotateBy(x: 0, y: .pi * 2, z: 0, duration: 0.32)]),
-                        .removeFromParentNode()
-                    ]))
                     animals.remove(at: animalIndex)
                 } else {
-                    combo = 0
-                    animals[animalIndex].hit = true
-                    attack(animal.node)
-                    onEvent?(.damage(reason: "Wrong food! The \(animal.type.title.lowercased()) attacked."))
+                    onEvent?(.encouragement("Try a different treat for the \(animal.type.title.lowercased())!"))
                 }
             } else if projectile.node.position.z < -65 {
                 projectile.node.removeFromParentNode()
@@ -261,6 +276,8 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     }
 
     private func celebrate(_ animal: SCNNode) {
+        let celebration = SCNNode()
+        celebration.position = animal.position
         let stars = SCNParticleSystem()
         stars.birthRate = 90
         stars.particleLifeSpan = 0.8
@@ -269,17 +286,31 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         stars.emitterShape = SCNSphere(radius: 0.25)
         stars.spreadingAngle = 180
         stars.particleVelocity = 3
-        animal.addParticleSystem(stars)
-        let popup = NodeFactory.makePopup("+1")
-        popup.position = SCNVector3(0, 3.1, 0.35)
-        animal.addChildNode(popup)
+        celebration.addParticleSystem(stars)
+        let hearts = SCNParticleSystem()
+        hearts.birthRate = 24
+        hearts.particleLifeSpan = 0.9
+        hearts.particleSize = 0.2
+        hearts.particleColor = UIColor(red: 1, green: 0.38, blue: 0.58, alpha: 1)
+        hearts.particleImage = UIImage(systemName: "heart.fill")
+        hearts.emitterShape = SCNSphere(radius: 0.18)
+        hearts.spreadingAngle = 160
+        hearts.particleVelocity = 1.8
+        celebration.addParticleSystem(hearts)
+        rootNode.addChildNode(celebration)
+        let popup = NodeFactory.makePopup("YUM!")
+        popup.position = SCNVector3(animal.position.x, animal.position.y + 3.2, animal.position.z)
+        rootNode.addChildNode(popup)
         popup.runAction(.sequence([
             .group([.moveBy(x: 0, y: 0.75, z: 0, duration: 0.7), .fadeOut(duration: 0.7)]),
             .removeFromParentNode()
         ]))
+        celebration.runAction(.sequence([.wait(duration: 1.2), .removeFromParentNode()]))
         animal.runAction(.sequence([
-            .group([.moveBy(x: 0, y: 0.8, z: 0, duration: 0.22), .rotateBy(x: 0, y: .pi * 2, z: 0, duration: 0.44)]),
-            .moveBy(x: 0, y: -0.8, z: 0, duration: 0.22)
+            .group([.moveBy(x: 0, y: 0.75, z: 0, duration: 0.22), .rotateBy(x: 0, y: .pi * 2, z: 0, duration: 0.44), .scale(to: 1.18, duration: 0.22)]),
+            .moveBy(x: 0, y: -0.75, z: 0, duration: 0.22),
+            .scale(to: 1, duration: 0.12),
+            .removeFromParentNode()
         ]))
     }
 
@@ -293,7 +324,8 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         elapsed = 0
         spawnTimer = 1.2
         scoreTimer = 0
-        runSpeed = 14
+        runSpeed = 8.5
+        nextAnimalIndex = 0
         combo = 0
         trauma = 0
     }

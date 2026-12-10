@@ -2,6 +2,14 @@ import SceneKit
 import UIKit
 
 enum NodeFactory {
+    private static let foodIconCache = Dictionary(uniqueKeysWithValues: FoodType.allCases.map { ($0, renderFoodIcon($0)) })
+    private static let foodBubbleCache = Dictionary(uniqueKeysWithValues: FoodType.allCases.map { ($0, renderFoodBubbleImage($0)) })
+
+    static func prewarmFoodImages() {
+        _ = foodIconCache
+        _ = foodBubbleCache
+    }
+
     private static func material(_ color: UIColor, roughness: CGFloat = 0.78, emission: UIColor = .black) -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
@@ -84,52 +92,243 @@ enum NodeFactory {
         text(title, color: UIColor(red: 1, green: 0.91, blue: 0.29, alpha: 1), size: 0.55)
     }
 
+    static func foodIconImage(_ food: FoodType) -> UIImage {
+        foodIconCache[food] ?? renderFoodIcon(food)
+    }
+
+    private static func renderFoodIcon(_ food: FoodType) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128), format: format)
+        return renderer.image { _ in
+            drawFood(food, in: CGRect(x: 12, y: 12, width: 104, height: 104))
+        }
+    }
+
+    static func foodBubbleImage(_ food: FoodType) -> UIImage {
+        foodBubbleCache[food] ?? renderFoodBubbleImage(food)
+    }
+
+    private static func renderFoodBubbleImage(_ food: FoodType) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: format)
+        return renderer.image { context in
+            let bubble = UIBezierPath()
+            bubble.move(to: CGPoint(x: 30, y: 12))
+            bubble.addLine(to: CGPoint(x: 226, y: 12))
+            bubble.addQuadCurve(to: CGPoint(x: 244, y: 30), controlPoint: CGPoint(x: 244, y: 12))
+            bubble.addLine(to: CGPoint(x: 244, y: 197))
+            bubble.addQuadCurve(to: CGPoint(x: 226, y: 215), controlPoint: CGPoint(x: 244, y: 215))
+            bubble.addLine(to: CGPoint(x: 146, y: 215))
+            bubble.addLine(to: CGPoint(x: 127, y: 246))
+            bubble.addLine(to: CGPoint(x: 108, y: 215))
+            bubble.addLine(to: CGPoint(x: 30, y: 215))
+            bubble.addQuadCurve(to: CGPoint(x: 12, y: 197), controlPoint: CGPoint(x: 12, y: 215))
+            bubble.addLine(to: CGPoint(x: 12, y: 30))
+            bubble.addQuadCurve(to: CGPoint(x: 30, y: 12), controlPoint: CGPoint(x: 12, y: 12))
+            bubble.close()
+            UIColor.white.setFill()
+            bubble.fill()
+            UIColor(red: 0.08, green: 0.13, blue: 0.18, alpha: 1).setStroke()
+            bubble.lineWidth = 9
+            bubble.stroke()
+            drawFood(food, in: CGRect(x: 35, y: 34, width: 185, height: 170), context: context.cgContext)
+        }
+    }
+
+    private static func drawFood(_ food: FoodType, in rect: CGRect, context: CGContext? = nil) {
+        let context = context ?? UIGraphicsGetCurrentContext()
+        guard let context else { return }
+        context.saveGState()
+        context.translateBy(x: rect.minX, y: rect.minY)
+        context.scaleBy(x: rect.width / 128, y: rect.height / 128)
+        let outline = UIColor(red: 0.16, green: 0.13, blue: 0.15, alpha: 1)
+
+        switch food {
+        case .banana:
+            let banana = UIBezierPath()
+            banana.move(to: CGPoint(x: 22, y: 28))
+            banana.addCurve(to: CGPoint(x: 105, y: 80), controlPoint1: CGPoint(x: 39, y: 105), controlPoint2: CGPoint(x: 83, y: 112))
+            banana.addCurve(to: CGPoint(x: 107, y: 50), controlPoint1: CGPoint(x: 112, y: 67), controlPoint2: CGPoint(x: 112, y: 57))
+            banana.addCurve(to: CGPoint(x: 37, y: 32), controlPoint1: CGPoint(x: 88, y: 85), controlPoint2: CGPoint(x: 55, y: 44))
+            banana.close()
+            UIColor(red: 1, green: 0.79, blue: 0.08, alpha: 1).setFill()
+            banana.fill()
+            outline.setStroke()
+            banana.lineWidth = 6
+            banana.stroke()
+            UIColor(red: 0.55, green: 0.27, blue: 0.12, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 16, y: 22, width: 17, height: 15), cornerRadius: 5).fill()
+            UIBezierPath(roundedRect: CGRect(x: 99, y: 43, width: 17, height: 15), cornerRadius: 5).fill()
+            UIColor(red: 1, green: 0.94, blue: 0.43, alpha: 1).setStroke()
+            let shine = UIBezierPath()
+            shine.move(to: CGPoint(x: 37, y: 45))
+            shine.addCurve(to: CGPoint(x: 79, y: 77), controlPoint1: CGPoint(x: 48, y: 78), controlPoint2: CGPoint(x: 63, y: 88))
+            shine.lineWidth = 5
+            shine.lineCapStyle = .round
+            shine.stroke()
+        case .meat:
+            let bone = UIBezierPath()
+            bone.move(to: CGPoint(x: 79, y: 66))
+            bone.addLine(to: CGPoint(x: 102, y: 42))
+            bone.lineWidth = 15
+            bone.lineCapStyle = .round
+            UIColor.white.setStroke()
+            bone.stroke()
+            UIColor(red: 0.72, green: 0.76, blue: 0.83, alpha: 1).setStroke()
+            bone.lineWidth = 4
+            bone.stroke()
+            UIColor.white.setFill()
+            for point in [CGPoint(x: 103, y: 37), CGPoint(x: 108, y: 48)] {
+                UIBezierPath(ovalIn: CGRect(x: point.x - 10, y: point.y - 10, width: 20, height: 20)).fill()
+            }
+            let steak = UIBezierPath(ovalIn: CGRect(x: 17, y: 34, width: 79, height: 66))
+            UIColor(red: 0.92, green: 0.25, blue: 0.34, alpha: 1).setFill()
+            steak.fill()
+            outline.setStroke()
+            steak.lineWidth = 6
+            steak.stroke()
+            UIColor(red: 1, green: 0.63, blue: 0.63, alpha: 1).setStroke()
+            let marbling = UIBezierPath()
+            marbling.move(to: CGPoint(x: 31, y: 59))
+            marbling.addCurve(to: CGPoint(x: 66, y: 48), controlPoint1: CGPoint(x: 42, y: 48), controlPoint2: CGPoint(x: 54, y: 43))
+            marbling.move(to: CGPoint(x: 39, y: 81))
+            marbling.addCurve(to: CGPoint(x: 74, y: 73), controlPoint1: CGPoint(x: 51, y: 69), controlPoint2: CGPoint(x: 66, y: 67))
+            marbling.lineWidth = 5
+            marbling.stroke()
+        case .leaves:
+            UIColor(red: 0.21, green: 0.62, blue: 0.23, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 53, y: 71, width: 22, height: 42), cornerRadius: 8).fill()
+            let leaves: [(CGPoint, CGFloat, CGFloat, UIColor)] = [
+                (CGPoint(x: 36, y: 55), 30, 42, UIColor(red: 0.22, green: 0.78, blue: 0.31, alpha: 1)),
+                (CGPoint(x: 64, y: 40), 34, 46, UIColor(red: 0.14, green: 0.67, blue: 0.25, alpha: 1)),
+                (CGPoint(x: 90, y: 57), 28, 38, UIColor(red: 0.28, green: 0.84, blue: 0.34, alpha: 1))
+            ]
+            for (center, width, height, color) in leaves {
+                let leaf = UIBezierPath(ovalIn: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height))
+                color.setFill()
+                leaf.fill()
+                UIColor(red: 0.08, green: 0.42, blue: 0.18, alpha: 1).setStroke()
+                leaf.lineWidth = 3
+                leaf.stroke()
+            }
+            UIColor.white.withAlphaComponent(0.7).setStroke()
+            let veins = UIBezierPath()
+            veins.move(to: CGPoint(x: 36, y: 72)); veins.addLine(to: CGPoint(x: 39, y: 39))
+            veins.move(to: CGPoint(x: 64, y: 62)); veins.addLine(to: CGPoint(x: 64, y: 24))
+            veins.move(to: CGPoint(x: 89, y: 76)); veins.addLine(to: CGPoint(x: 90, y: 42))
+            veins.lineWidth = 3
+            veins.stroke()
+        case .apple:
+            let apple = UIBezierPath()
+            apple.move(to: CGPoint(x: 64, y: 39))
+            apple.addCurve(to: CGPoint(x: 22, y: 63), controlPoint1: CGPoint(x: 43, y: 30), controlPoint2: CGPoint(x: 17, y: 37))
+            apple.addCurve(to: CGPoint(x: 59, y: 108), controlPoint1: CGPoint(x: 21, y: 104), controlPoint2: CGPoint(x: 47, y: 113))
+            apple.addCurve(to: CGPoint(x: 104, y: 60), controlPoint1: CGPoint(x: 89, y: 111), controlPoint2: CGPoint(x: 115, y: 82))
+            apple.addCurve(to: CGPoint(x: 64, y: 39), controlPoint1: CGPoint(x: 112, y: 33), controlPoint2: CGPoint(x: 84, y: 30))
+            apple.close()
+            UIColor(red: 0.91, green: 0.11, blue: 0.17, alpha: 1).setFill()
+            apple.fill()
+            outline.setStroke()
+            apple.lineWidth = 6
+            apple.stroke()
+            UIColor(red: 0.36, green: 0.21, blue: 0.10, alpha: 1).setStroke()
+            let stem = UIBezierPath()
+            stem.move(to: CGPoint(x: 64, y: 43)); stem.addLine(to: CGPoint(x: 68, y: 24))
+            stem.lineWidth = 7
+            stem.lineCapStyle = .round
+            stem.stroke()
+            UIColor(red: 0.21, green: 0.70, blue: 0.27, alpha: 1).setFill()
+            let leaf = UIBezierPath(ovalIn: CGRect(x: 65, y: 14, width: 31, height: 16))
+            leaf.fill()
+            UIColor.white.withAlphaComponent(0.55).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 35, y: 49, width: 14, height: 19)).fill()
+        case .carrot:
+            let carrot = UIBezierPath()
+            carrot.move(to: CGPoint(x: 29, y: 36))
+            carrot.addLine(to: CGPoint(x: 103, y: 44))
+            carrot.addLine(to: CGPoint(x: 60, y: 112))
+            carrot.close()
+            UIColor(red: 1, green: 0.39, blue: 0.08, alpha: 1).setFill()
+            carrot.fill()
+            outline.setStroke()
+            carrot.lineWidth = 6
+            carrot.stroke()
+            UIColor(red: 0.18, green: 0.69, blue: 0.26, alpha: 1).setStroke()
+            for offset in [-1, 0, 1] {
+                let amount = CGFloat(offset)
+                let leaf = UIBezierPath()
+                leaf.move(to: CGPoint(x: 63 + amount * 8, y: 42))
+                leaf.addCurve(to: CGPoint(x: 45 + amount * 18, y: 13), controlPoint1: CGPoint(x: 43 + amount * 10, y: 28), controlPoint2: CGPoint(x: 51 + amount * 20, y: 18))
+                leaf.lineWidth = 8
+                leaf.lineCapStyle = .round
+                leaf.stroke()
+            }
+            UIColor(red: 1, green: 0.67, blue: 0.27, alpha: 1).setStroke()
+            let ridges = UIBezierPath()
+            ridges.move(to: CGPoint(x: 48, y: 56)); ridges.addLine(to: CGPoint(x: 61, y: 61))
+            ridges.move(to: CGPoint(x: 40, y: 71)); ridges.addLine(to: CGPoint(x: 51, y: 76))
+            ridges.lineWidth = 4
+            ridges.stroke()
+        }
+        context.restoreGState()
+    }
+
     static func makePlayer() -> SCNNode {
         let root = SCNNode()
         root.name = "player"
-        let gold = UIColor(red: 0.96, green: 0.63, blue: 0.20, alpha: 1)
-        let mane = UIColor(red: 0.73, green: 0.29, blue: 0.12, alpha: 1)
-        let cream = UIColor(red: 1, green: 0.83, blue: 0.57, alpha: 1)
         root.addChildNode(groundShadow(radius: 0.7))
-        let body = sphere(0.48, gold, at: SCNVector3(0, 0.88, 0))
-        body.scale = SCNVector3(1.05, 0.92, 0.92)
-        root.addChildNode(body)
-        let belly = sphere(0.29, cream, at: SCNVector3(0, 0.84, 0.39))
-        belly.scale = SCNVector3(1, 0.88, 0.48)
-        root.addChildNode(belly)
-        root.addChildNode(sphere(0.57, mane, at: SCNVector3(0, 1.66, 0)))
-        root.addChildNode(sphere(0.43, gold, at: SCNVector3(0, 1.66, 0.29)))
+        let shirt = UIColor(red: 0.13, green: 0.66, blue: 0.78, alpha: 1)
+        let vest = UIColor(red: 0.98, green: 0.43, blue: 0.13, alpha: 1)
+        let khaki = UIColor(red: 0.76, green: 0.61, blue: 0.34, alpha: 1)
+        let skin = UIColor(red: 0.91, green: 0.65, blue: 0.43, alpha: 1)
+        root.addChildNode(capsule(0.43, 1.05, shirt, at: SCNVector3(0, 1.05, 0)))
+        let vestPanel = box(SCNVector3(0.63, 0.92, 0.16), vest, SCNVector3(0, 1.08, -0.40))
+        vestPanel.name = "vest"
+        root.addChildNode(vestPanel)
+        root.addChildNode(sphere(0.35, skin, at: SCNVector3(0, 1.91, 0)))
+        root.addChildNode(capsule(0.11, 0.25, skin, at: SCNVector3(0, 1.55, 0)))
+
+        let backpack = box(SCNVector3(0.68, 0.78, 0.36), UIColor(red: 0.17, green: 0.46, blue: 0.30, alpha: 1), SCNVector3(0, 1.10, 0.48))
+        backpack.name = "treatBackpack"
+        root.addChildNode(backpack)
+        root.addChildNode(box(SCNVector3(0.40, 0.26, 0.08), UIColor(red: 0.96, green: 0.75, blue: 0.19, alpha: 1), SCNVector3(0, 0.88, 0.69)))
         for side in [-1.0, 1.0] {
-            let ear = sphere(0.19, mane, at: SCNVector3(Float(side * 0.39), 2.08, 0.04))
-            ear.scale = SCNVector3(1.1, 1.2, 0.65)
-            root.addChildNode(ear)
-            root.addChildNode(sphere(0.105, UIColor(red: 0.98, green: 0.48, blue: 0.43, alpha: 1), at: SCNVector3(Float(side * 0.39), 2.08, 0.13)))
+            let strap = box(SCNVector3(0.12, 0.78, 0.07), khaki, SCNVector3(Float(side * 0.29), 1.14, 0.39))
+            root.addChildNode(strap)
         }
-        root.addChildNode(sphere(0.3, cream, at: SCNVector3(0, 1.48, 0.53)))
+        let neckerchief = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.2, height: 0.28))
+        neckerchief.geometry?.materials = [material(UIColor(red: 0.91, green: 0.18, blue: 0.18, alpha: 1))]
+        neckerchief.position = SCNVector3(0, 1.62, -0.08)
+        neckerchief.eulerAngles.x = .pi
+        root.addChildNode(neckerchief)
+
+        let brim = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.09))
+        brim.geometry?.materials = [material(UIColor(red: 0.29, green: 0.47, blue: 0.23, alpha: 1))]
+        brim.position = SCNVector3(0, 2.19, 0)
+        root.addChildNode(brim)
+        let crown = SCNNode(geometry: SCNCylinder(radius: 0.31, height: 0.34))
+        crown.geometry?.materials = [material(UIColor(red: 0.47, green: 0.64, blue: 0.32, alpha: 1))]
+        crown.position = SCNVector3(0, 2.38, 0)
+        root.addChildNode(crown)
+        let hatBand = SCNNode(geometry: SCNCylinder(radius: 0.315, height: 0.055))
+        hatBand.geometry?.materials = [material(UIColor(red: 0.91, green: 0.51, blue: 0.15, alpha: 1))]
+        hatBand.position = SCNVector3(0, 2.29, 0)
+        root.addChildNode(hatBand)
+
         for side in [-1.0, 1.0] {
-            root.addChildNode(sphere(0.105, .white, at: SCNVector3(Float(side * 0.17), 1.78, 0.64)))
-            root.addChildNode(sphere(0.058, UIColor(red: 0.18, green: 0.13, blue: 0.1, alpha: 1), at: SCNVector3(Float(side * 0.17), 1.78, 0.695)))
-            root.addChildNode(sphere(0.025, .white, at: SCNVector3(Float(side * 0.17 - 0.025), 1.81, 0.72)))
-            root.addChildNode(sphere(0.105, UIColor(red: 0.98, green: 0.47, blue: 0.47, alpha: 1), at: SCNVector3(Float(side * 0.27), 1.51, 0.65)))
-        }
-        root.addChildNode(sphere(0.09, UIColor(red: 0.26, green: 0.12, blue: 0.09, alpha: 1), at: SCNVector3(0, 1.56, 0.78)))
-        for side in [-1.0, 1.0] {
-            let leg = capsule(0.15, 0.6, gold, at: SCNVector3(Float(side * 0.28), 0.38, 0))
+            root.addChildNode(sphere(0.11, skin, at: SCNVector3(Float(side * 0.34), 1.9, 0.02)))
+            let arm = capsule(0.14, 0.63, shirt, at: SCNVector3(Float(side * 0.52), 1.15, 0.04))
+            arm.name = "playerArm"
+            root.addChildNode(arm)
+            let hand = sphere(0.13, skin, at: SCNVector3(Float(side * 0.52), 0.81, 0.04))
+            root.addChildNode(hand)
+            let leg = capsule(0.18, 0.68, khaki, at: SCNVector3(Float(side * 0.24), 0.40, 0))
             leg.name = "playerLeg"
             root.addChildNode(leg)
-            root.addChildNode(sphere(0.16, cream, at: SCNVector3(Float(side * 0.28), 0.12, 0.12)))
-            let arm = capsule(0.14, 0.58, gold, at: SCNVector3(Float(side * 0.48), 1.04, 0.02))
-            arm.name = "playerArm"
-            arm.eulerAngles.z = Float(side * 0.22)
-            root.addChildNode(arm)
+            root.addChildNode(box(SCNVector3(0.34, 0.18, 0.43), UIColor(red: 0.32, green: 0.22, blue: 0.16, alpha: 1), SCNVector3(Float(side * 0.24), 0.10, -0.02)))
         }
-        let tail = SCNNode(geometry: SCNCylinder(radius: 0.055, height: 0.68))
-        tail.geometry?.materials = [material(gold)]
-        tail.position = SCNVector3(0, 0.96, -0.58)
-        tail.eulerAngles.x = .pi / 2.6
-        tail.name = "playerTail"
-        root.addChildNode(tail)
-        root.addChildNode(sphere(0.13, mane, at: SCNVector3(0, 1.17, -0.83)))
         let run = SCNAction.repeatForever(.sequence([
             .group([.rotateTo(x: 0.42, y: 0, z: 0, duration: 0.22), .moveBy(x: 0, y: 0.065, z: 0, duration: 0.22)]),
             .group([.rotateTo(x: -0.42, y: 0, z: 0, duration: 0.22), .moveBy(x: 0, y: -0.065, z: 0, duration: 0.22)])
@@ -140,10 +339,6 @@ enum NodeFactory {
         for arm in root.childNodes.filter({ $0.name == "playerArm" }) {
             arm.runAction(run.reversed(), forKey: "run")
         }
-        root.childNode(withName: "playerTail", recursively: true)?.runAction(.repeatForever(.sequence([
-            .rotateBy(x: 0, y: 0.22, z: 0.22, duration: 0.32),
-            .rotateBy(x: 0, y: -0.22, z: -0.22, duration: 0.32)
-        ])), forKey: "wag")
         return root
     }
 
@@ -224,6 +419,44 @@ enum NodeFactory {
             for point in [SCNVector3(-0.3, 0.9, 0.48), SCNVector3(0.28, 1.0, 0.45), SCNVector3(-0.3, 1.55, 0), SCNVector3(0.3, 1.85, 0.1), SCNVector3(-0.24, 2.1, 0.12)] {
                 root.addChildNode(sphere(0.11, darkBrown, at: point))
             }
+        case .zebra:
+            let cream = UIColor(red: 0.98, green: 0.96, blue: 0.87, alpha: 1)
+            let black = UIColor(red: 0.12, green: 0.14, blue: 0.17, alpha: 1)
+            root.addChildNode(sphere(0.62, cream, at: SCNVector3(0, 0.92, 0)))
+            root.addChildNode(sphere(0.49, cream, at: SCNVector3(0, 1.62, 0.08)))
+            root.addChildNode(sphere(0.34, cream, at: SCNVector3(0, 1.47, 0.42)))
+            for side in [-1.0, 1.0] {
+                let ear = capsule(0.09, 0.48, black, at: SCNVector3(Float(side * 0.32), 2.06, 0.02))
+                ear.eulerAngles.z = Float(side) * -0.22
+                root.addChildNode(ear)
+                let patch = sphere(0.15, black, at: SCNVector3(Float(side * 0.17), 1.68, 0.48))
+                patch.scale = SCNVector3(0.72, 1.1, 0.3)
+                root.addChildNode(patch)
+                for stripe in 0..<4 {
+                    let line = box(SCNVector3(0.10, 0.10, 0.72), black, SCNVector3(Float(side) * (0.18 + Float(stripe) * 0.11), 0.85 + Float(stripe % 2) * 0.2, 0.04))
+                    line.eulerAngles.z = Float(side) * (0.2 + Float(stripe) * 0.09)
+                    root.addChildNode(line)
+                }
+            }
+            root.addChildNode(sphere(0.075, black, at: SCNVector3(0, 1.48, 0.72)))
+            addEyes(to: root, y: 1.75, z: 0.48)
+            addTail(to: root, color: black)
+            addLegs(to: root, color: black, count: 4, height: 0.68)
+        case .panda:
+            let black = UIColor(red: 0.10, green: 0.13, blue: 0.15, alpha: 1)
+            let cream = UIColor(red: 1, green: 0.97, blue: 0.88, alpha: 1)
+            root.addChildNode(sphere(0.67, black, at: SCNVector3(0, 0.94, 0)))
+            root.addChildNode(sphere(0.49, cream, at: SCNVector3(0, 1.62, 0.08)))
+            root.addChildNode(sphere(0.30, cream, at: SCNVector3(0, 1.42, 0.42)))
+            for side in [-1.0, 1.0] {
+                root.addChildNode(sphere(0.18, black, at: SCNVector3(Float(side * 0.35), 2.04, 0.02)))
+                let eyePatch = sphere(0.13, black, at: SCNVector3(Float(side * 0.16), 1.70, 0.46))
+                eyePatch.scale = SCNVector3(0.72, 1.18, 0.35)
+                root.addChildNode(eyePatch)
+            }
+            addEyes(to: root, y: 1.72, z: 0.54)
+            root.addChildNode(sphere(0.08, black, at: SCNVector3(0, 1.47, 0.68)))
+            addLegs(to: root, color: black, count: 4, height: 0.7)
         }
 
         root.addChildNode(groundShadow(radius: type == .elephant ? 0.78 : 0.58))
@@ -238,22 +471,19 @@ enum NodeFactory {
             .moveBy(x: 0, y: -0.05, z: 0, duration: 0.32)
         ])), forKey: "bounce")
 
-        let badgeColor: UIColor
-        switch type {
-        case .lion: badgeColor = UIColor(red: 0.88, green: 0.22, blue: 0.24, alpha: 1)
-        case .monkey: badgeColor = UIColor(red: 0.96, green: 0.78, blue: 0.14, alpha: 1)
-        case .elephant: badgeColor = UIColor(red: 0.24, green: 0.76, blue: 0.34, alpha: 1)
-        case .giraffe: badgeColor = UIColor(red: 0.10, green: 0.68, blue: 0.56, alpha: 1)
-        }
         let badge = SCNNode()
-        badge.name = "foodBadge"
-        badge.position = SCNVector3(0, type == .giraffe ? 3.5 : 2.85, 0)
-        let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.31, pipeRadius: 0.075))
-        ring.geometry?.materials = [material(badgeColor, roughness: 0.35, emission: badgeColor)]
-        badge.addChildNode(ring)
-        let emblem = text(type.food.symbol, color: .white, size: 0.46)
-        emblem.position.z = 0.05
-        badge.addChildNode(emblem)
+        badge.name = "foodSpeechBubble"
+        badge.position = SCNVector3(0, type == .giraffe ? 3.75 : 3.05, 0)
+        let plane = SCNPlane(width: 1.62, height: 1.62)
+        let bubbleMaterial = SCNMaterial()
+        bubbleMaterial.diffuse.contents = foodBubbleImage(type.food)
+        bubbleMaterial.lightingModel = .constant
+        bubbleMaterial.isDoubleSided = true
+        plane.materials = [bubbleMaterial]
+        badge.geometry = plane
+        let billboard = SCNBillboardConstraint()
+        billboard.freeAxes = .all
+        badge.constraints = [billboard]
         badge.runAction(.repeatForever(.sequence([
             .moveBy(x: 0, y: 0.12, z: 0, duration: 0.65),
             .moveBy(x: 0, y: -0.12, z: 0, duration: 0.65)
@@ -329,6 +559,9 @@ enum NodeFactory {
             let node = SCNNode(geometry: banana)
             node.scale = SCNVector3(1.0, 0.68, 0.5)
             root.addChildNode(node)
+            for side in [-1.0, 1.0] {
+                root.addChildNode(sphere(0.055, UIColor(red: 0.38, green: 0.22, blue: 0.12, alpha: 1), at: SCNVector3(Float(side) * 0.26, 0, 0)))
+            }
         case .apple:
             root.addChildNode(sphere(0.23, UIColor(red: 0.83, green: 0.15, blue: 0.12, alpha: 1), roughness: 0.22))
             root.addChildNode(sphere(0.045, UIColor(white: 1, alpha: 0.8), at: SCNVector3(-0.09, 0.11, 0.18), roughness: 0.12))
@@ -343,6 +576,17 @@ enum NodeFactory {
                 leaf.scale = SCNVector3(1.4, 0.45, 0.7)
                 leaf.position = SCNVector3(Float(index - 1) * 0.16, Float(abs(index - 1)) * 0.1, 0)
                 leaf.eulerAngles.z = Float(index - 1) * 0.35
+                root.addChildNode(leaf)
+            }
+        case .carrot:
+            let carrot = SCNNode(geometry: SCNCone(topRadius: 0.22, bottomRadius: 0.025, height: 0.56))
+            carrot.geometry?.materials = [material(UIColor(red: 1, green: 0.38, blue: 0.07, alpha: 1), roughness: 0.42)]
+            carrot.position.y = -0.02
+            carrot.eulerAngles.z = .pi / 2
+            root.addChildNode(carrot)
+            for side in [-1.0, 1.0] {
+                let leaf = sphere(0.11, UIColor(red: 0.12, green: 0.67, blue: 0.23, alpha: 1), at: SCNVector3(Float(side) * 0.14, 0.22, 0))
+                leaf.scale = SCNVector3(1.4, 0.5, 0.7)
                 root.addChildNode(leaf)
             }
         }
@@ -367,7 +611,7 @@ enum NodeFactory {
         roadNode.position.y = -0.12
         root.addChildNode(roadNode)
         let grass = SCNBox(width: 90, height: 0.12, length: length, chamferRadius: 0)
-        grass.firstMaterial = material(UIColor(red: 0.23, green: 0.43, blue: 0.18, alpha: 1))
+        grass.firstMaterial = material(UIColor(red: 0.08, green: 0.40, blue: 0.16, alpha: 1))
         let grassNode = SCNNode(geometry: grass)
         grassNode.position.y = -0.23
         root.addChildNode(grassNode)

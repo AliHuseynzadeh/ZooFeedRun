@@ -40,10 +40,10 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/ZooFeedRun.app Payload/
-          zip -r ZooFeedRun-unsigned.ipa Payload
+          zip -r ZooFeedRunner_v1-unsigned.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZooFeedRun-IPA
-          path: ZooFeedRun-unsigned.ipa
+          name: ZooFeedRunner_v1-IPA
+          path: ZooFeedRunner_v1-unsigned.ipa

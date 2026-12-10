@@ -17,14 +17,22 @@ enum FoodType: String, CaseIterable, Equatable, Hashable, Sendable {
     case banana
     case apple
     case leaves
+    case carrot
 
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .leaves: "Greens"
+        default: rawValue.capitalized
+        }
+    }
+
     var symbol: String {
         switch self {
-        case .meat: "M"
-        case .banana: "B"
-        case .apple: "A"
-        case .leaves: "L"
+        case .meat: "🥩"
+        case .banana: "🍌"
+        case .apple: "🍎"
+        case .leaves: "🥦"
+        case .carrot: "🥕"
         }
     }
 }
@@ -32,18 +40,45 @@ enum FoodType: String, CaseIterable, Equatable, Hashable, Sendable {
 enum AnimalType: String, CaseIterable, Equatable, Hashable, Sendable {
     case lion
     case monkey
-    case elephant
     case giraffe
+    case zebra
+    case elephant
+    case panda
 
     var title: String { rawValue.capitalized }
+    var emoji: String {
+        switch self {
+        case .lion: "🦁"
+        case .monkey: "🐒"
+        case .giraffe: "🦒"
+        case .zebra: "🦓"
+        case .elephant: "🐘"
+        case .panda: "🐼"
+        }
+    }
+
+    var colorComponents: (red: Double, green: Double, blue: Double) {
+        switch self {
+        case .lion: (0.96, 0.53, 0.14)
+        case .monkey: (0.54, 0.29, 0.16)
+        case .giraffe: (0.96, 0.69, 0.13)
+        case .zebra: (0.24, 0.67, 0.87)
+        case .elephant: (0.50, 0.58, 0.72)
+        case .panda: (0.30, 0.72, 0.48)
+        }
+    }
+
     var food: FoodType {
         switch self {
         case .lion: .meat
         case .monkey: .banana
+        case .giraffe, .zebra: .leaves
         case .elephant: .apple
-        case .giraffe: .leaves
+        case .panda: .carrot
         }
     }
+
+    static let defaultSelection: Set<AnimalType> = [.lion, .monkey, .giraffe, .zebra]
 }
 
 enum GameState: Equatable, Sendable {
@@ -56,6 +91,7 @@ enum GameState: Equatable, Sendable {
 enum FeedEvent: Equatable, Sendable {
     case correctFeed(animal: AnimalType)
     case damage(reason: String)
+    case encouragement(String)
     case progress(score: Int, multiplier: Int)
 }
 
