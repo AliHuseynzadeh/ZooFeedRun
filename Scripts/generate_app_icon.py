@@ -2,6 +2,8 @@
 """Draw the ZooFeedRunner_v2 App Store icon with the Python standard library."""
 
 import math
+import platform
+import subprocess
 import struct
 import zlib
 from pathlib import Path
@@ -104,6 +106,10 @@ def star(cx, cy, radius, color):
 
 
 def draw_icon(path):
+    if platform.system() == "Darwin":
+        subprocess.run(["swift", "Scripts/generate_app_icon.swift", str(path)], check=True)
+        return
+
     # Radial royal-blue-to-turquoise backdrop with a softly lit center.
     center_x, center_y = 500, 460
     for y in range(SIZE):

@@ -17,6 +17,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Generate CoreGraphics App Store Icon
+        run: python3 Scripts/generate_app_icon.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
