@@ -38,11 +38,12 @@ final class GameViewModel: ObservableObject {
     private var audioReady = false
 
     init() {
-        highScore = store.highScore
-        zooStars = store.zooStars
-        ownedHats = store.ownedHats
-        equippedHat = store.equippedHat
-        animalFeedCounts = Dictionary(uniqueKeysWithValues: AnimalType.allCases.map { ($0, store.animalFeedCount($0)) })
+        let progressStore = ScoreStore()
+        highScore = progressStore.highScore
+        zooStars = progressStore.zooStars
+        ownedHats = progressStore.ownedHats
+        equippedHat = progressStore.equippedHat
+        animalFeedCounts = Dictionary(uniqueKeysWithValues: AnimalType.allCases.map { ($0, progressStore.animalFeedCount($0)) })
         scene.onEvent = { [weak self] event in
             Task { @MainActor [weak self] in
                 self?.handle(event)
