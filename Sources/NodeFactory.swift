@@ -128,7 +128,7 @@ enum NodeFactory {
             }
             for index in 0..<4 {
                 let segment = SCNCylinder(radius: index == 3 ? 0.1 : 0.14, height: 0.28)
-                segment.geometry?.materials = [material(gray)]
+                segment.firstMaterial = material(gray)
                 let node = SCNNode(geometry: segment)
                 node.position = SCNVector3(0, 1.39 - Float(index) * 0.22, 0.63 + Float(index) * 0.025)
                 node.eulerAngles.x = .pi / 2 + Float(index) * 0.16
@@ -144,7 +144,7 @@ enum NodeFactory {
             addEyes(to: root, y: 2.49, z: 0.38)
             for side in [-1.0, 1.0] {
                 let horn = SCNCylinder(radius: 0.055, height: 0.34)
-                horn.geometry?.materials = [material(gold)]
+                horn.firstMaterial = material(gold)
                 let node = SCNNode(geometry: horn)
                 node.position = SCNVector3(Float(side * 0.18), 2.83, 0.12)
                 root.addChildNode(node)
@@ -218,7 +218,7 @@ enum NodeFactory {
             root.addChildNode(sphere(0.19, UIColor(red: 0.72, green: 0.12, blue: 0.15, alpha: 1)))
             for side in [-1.0, 1.0] {
                 let bone = SCNSphere(radius: 0.1)
-                bone.geometry?.materials = [material(.white)]
+                bone.firstMaterial = material(.white)
                 let node = SCNNode(geometry: bone)
                 node.scale = SCNVector3(0.58, 0.58, 0.58)
                 node.position = SCNVector3(Float(side * 0.23), 0.12, 0)

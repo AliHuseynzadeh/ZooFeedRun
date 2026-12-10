@@ -267,7 +267,8 @@ private struct KeyboardCapture: UIViewRepresentable {
             case .keyboardLeftArrow: onKey?("left")
             case .keyboardRightArrow: onKey?("right")
             default:
-                if let characters = key.charactersIgnoringModifiers, ["1", "2", "3", "4"].contains(characters) {
+                let characters = key.charactersIgnoringModifiers
+                if ["1", "2", "3", "4"].contains(characters) {
                     onKey?(characters)
                 } else {
                     super.pressesBegan(presses, with: event)
