@@ -19,9 +19,19 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var gameState: GameState = .menu
     @Published var lastBannerMessage: String?
     @Published private(set) var scoreMultiplier = 1
+    @Published private(set) var zooStars: Int
+    @Published private(set) var ownedHats: Set<ZookeeperHat>
+    @Published private(set) var equippedHat: ZookeeperHat
+    @Published private(set) var animalFeedCounts: [AnimalType: Int]
+    @Published private(set) var fedAnimalTypes: [AnimalType] = []
+    @Published private(set) var starsEarnedThisRun = 0
+    @Published private(set) var feverProgress = 0.0
+    @Published private(set) var isFeverActive = false
+    @Published private(set) var currentBiome: Biome = .sunnySavanna
 
     let scene = GameScene()
     private let store = ScoreStore()
+    private var didRecordRun = false
     private var audioEngine: AVAudioEngine?
     private var chimePlayer: AVAudioPlayerNode?
     private var chimeBuffer: AVAudioPCMBuffer?
@@ -29,11 +39,16 @@ final class GameViewModel: ObservableObject {
 
     init() {
         highScore = store.highScore
+        zooStars = store.zooStars
+        ownedHats = store.ownedHats
+        equippedHat = store.equippedHat
+        animalFeedCounts = Dictionary(uniqueKeysWithValues: AnimalType.allCases.map { ($0, store.animalFeedCount($0)) })
         scene.onEvent = { [weak self] event in
             Task { @MainActor [weak self] in
                 self?.handle(event)
             }
         }
+        scene.setHat(equippedHat)
         NodeFactory.prewarmFoodImages()
         prepareAudio()
     }
@@ -47,10 +62,20 @@ final class GameViewModel: ObservableObject {
         treatsThrown = 0
         happyZooStars = 0
         stickerProgress = 0
+        starsEarnedThisRun = 0
+        fedAnimalTypes = []
+        feverProgress = 0
+        isFeverActive = false
+        currentBiome = .sunnySavanna
+        didRecordRun = false
         encouragement = "Let's feed some friends!"
         lastBannerMessage = nil
         gameState = .playing
-        scene.startRun(animals: AnimalType.allCases.filter { selectedAnimals.contains($0) }, speedMultiplier: speedMultiplier)
+        scene.startRun(
+            animals: AnimalType.allCases.filter { selectedAnimals.contains($0) },
+            speedMultiplier: speedMultiplier,
+            hat: equippedHat
+        )
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
@@ -83,9 +108,30 @@ final class GameViewModel: ObservableObject {
 
     func returnToSelection() {
         scene.stopRun()
-        store.record(score: score, animalsFed: animalsFed)
-        highScore = store.highScore
+        recordRun()
         gameState = .menu
+    }
+
+    func selectHat(_ hat: ZookeeperHat) {
+        if ownedHats.contains(hat) {
+            store.equipHat(hat)
+            equippedHat = hat
+        } else if store.purchaseHat(hat) {
+            zooStars = store.zooStars
+            ownedHats = store.ownedHats
+            equippedHat = hat
+            showBanner("\(hat.title) unlocked!")
+        } else {
+            showBanner("Earn \(hat.cost - zooStars) more Zoo Stars to unlock it!")
+            return
+        }
+        scene.setHat(hat)
+        playChime()
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
+    func stickerStars(for animal: AnimalType) -> Int {
+        min(3, animalFeedCounts[animal, default: 0] / 5)
     }
 
     func pause() {
@@ -135,13 +181,29 @@ final class GameViewModel: ObservableObject {
             animalsFed += 1
             combo = min(5, combo + 1)
             score += 100 + max(0, combo - 1) * 25
+            fedAnimalTypes.append(animal)
+            store.recordFeed(for: animal)
+            animalFeedCounts[animal, default: 0] += 1
+            let starReward = isFeverActive ? 2 : 1
+            starsEarnedThisRun += starReward
+            store.awardStars(starReward)
+            zooStars = store.zooStars
+            happyZooStars = zooStars
             stickerProgress += 1
             if stickerProgress == 5 {
                 stickerProgress = 0
-                happyZooStars += 1
             }
             encouragement = animalsFed.isMultiple(of: 10) ? "SUPER FEEDER!" : animalsFed.isMultiple(of: 3) ? "GREAT JOB!" : "YUM!"
-            showBanner("\(encouragement) \(animal.title) is happy! +\(100 + max(0, combo - 1) * 25)")
+            showBanner("\(encouragement) \(animal.title) is happy! +\(starReward) ⭐")
+            if !isFeverActive {
+                feverProgress = min(1, feverProgress + 0.2)
+                if feverProgress >= 1 {
+                    feverProgress = 0
+                    isFeverActive = true
+                    scene.startRainbowFever()
+                    showBanner("🌈 SUPER FEEDER FRENZY! 🌈")
+                }
+            }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             playChime()
         case .damage(_):
@@ -151,14 +213,29 @@ final class GameViewModel: ObservableObject {
             showBanner(encouragement)
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             if lives == 0 {
-                lives = 3
-                happyZooStars += 1
-                playChime()
+                if case .gameOver = gameState { return }
+                gameState = .gameOver(reason: "Your zoo friends are cheering for you!")
+                scene.stopRun()
+                recordRun()
             }
         case .encouragement(let message):
             encouragement = message
             showBanner(message)
+        case .biomeChanged(let biome):
+            currentBiome = biome
+            showBanner(biome.welcomeMessage)
+        case .feverEnded:
+            isFeverActive = false
+            feverProgress = 0
+            showBanner("Rainbow Fever complete! Keep feeding!")
         }
+    }
+
+    private func recordRun() {
+        guard !didRecordRun else { return }
+        didRecordRun = true
+        store.record(score: score, animalsFed: animalsFed)
+        highScore = store.highScore
     }
 
     private func showBanner(_ message: String) {

@@ -5,6 +5,7 @@ import UIKit
 struct ContentView: View {
     @ObservedObject var game: GameViewModel
     @State private var logoBounced = false
+    @State private var showCollection = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -25,7 +26,7 @@ struct ContentView: View {
                 } else if game.gameState == .paused {
                     overlayCard(title: "SAFARI PAUSED", subtitle: "Take a breather, ranger.", reason: nil, button: "RESUME SAFARI", action: game.resume)
                 } else if case .gameOver(let reason) = game.gameState {
-                    overlayCard(title: "GREAT RUN!", subtitle: "Your zoo friends loved that!", reason: reason, button: "CHOOSE ANIMALS", action: game.returnToSelection)
+                    postcardOverlay(reason: reason)
                 } else if game.gameState == .playing {
                     gameplayHUD(bottomInset: geometry.safeAreaInsets.bottom)
                 }
@@ -38,6 +39,9 @@ struct ContentView: View {
             .background(Color(red: 0.16, green: 0.26, blue: 0.2))
         }
         .statusBarHidden()
+        .sheet(isPresented: $showCollection) {
+            collectionSheet
+        }
     }
 
     private var menuOverlay: some View {
@@ -57,9 +61,27 @@ struct ContentView: View {
             HStack {
                 statPill("Selected: \(game.selectedAnimals.count) / 4", icon: "pawprint.fill", tint: Color(red: 0.52, green: 1, blue: 0.66))
                 Spacer()
+                Button { showCollection = true } label: {
+                    statPill("ZOOSTARS \(game.zooStars)", icon: "star.circle.fill", tint: .yellow)
+                }
+                .buttonStyle(BouncyButtonStyle())
                 statPill("BEST \(game.highScore)", icon: "trophy.fill", tint: .yellow)
             }
             .padding(.horizontal, 4)
+
+            Button { showCollection = true } label: {
+                HStack(spacing: 8) {
+                    Text(game.equippedHat.emoji).font(.system(size: 20))
+                    Text("HATS & STICKER BOOK").font(.system(size: 11, weight: .black, design: .rounded))
+                    Image(systemName: "book.closed.fill")
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 17)
+                .padding(.vertical, 9)
+                .background(.black.opacity(0.34), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.55), lineWidth: 1.5))
+            }
+            .buttonStyle(BouncyButtonStyle())
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 9) {
                 ForEach(AnimalType.allCases, id: \.self) { animal in
@@ -180,7 +202,7 @@ struct ContentView: View {
             .padding(.top, 5)
 
             HStack(spacing: 9) {
-                Text("⭐ \(game.happyZooStars)  \(game.encouragement)")
+                Text("⭐ \(game.zooStars)  \(game.encouragement)")
                     .font(.system(size: 10, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.45))
                     .lineLimit(1)
@@ -197,6 +219,35 @@ struct ContentView: View {
             }
             .padding(.horizontal, 18).padding(.top, 8)
             .animation(.spring(response: 0.35), value: game.stickerProgress)
+
+            HStack(spacing: 8) {
+                Image(systemName: "rainbow")
+                    .foregroundStyle(game.isFeverActive ? .yellow : .white)
+                Text(game.isFeverActive ? "SUPER FEEDER FRENZY!" : "RAINBOW FEVER")
+                    .font(.system(size: 9, weight: .black, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.black.opacity(0.24))
+                        Capsule()
+                            .fill(LinearGradient(colors: [.pink, .orange, .yellow, .green, .cyan, .purple], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: proxy.size.width * CGFloat(game.isFeverActive ? 1 : game.feverProgress))
+                            .shadow(color: .pink.opacity(game.isFeverActive ? 0.9 : 0.2), radius: 5)
+                    }
+                }
+                .frame(height: 11)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+            .animation(.spring(response: 0.4), value: game.feverProgress)
+            .animation(.easeInOut, value: game.isFeverActive)
+
+            Text(game.currentBiome.title.uppercased())
+                .font(.system(size: 8, weight: .black, design: .rounded))
+                .tracking(1.3)
+                .foregroundStyle(.white.opacity(0.78))
+                .padding(.top, 4)
 
             if let message = game.lastBannerMessage {
                 Text(message).font(.caption.weight(.bold)).lineLimit(1)
@@ -306,6 +357,154 @@ struct ContentView: View {
             .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.55), lineWidth: 2))
             .shadow(color: .black.opacity(0.26), radius: 16, y: 10)
             .padding(24)
+        }
+    }
+
+    private func postcardOverlay(reason: String) -> some View {
+        ZStack {
+            Color(red: 0.04, green: 0.17, blue: 0.2).opacity(0.72)
+            VStack(spacing: 12) {
+                Text("🦒  ZOO POSTCARD  🦁")
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(Color(red: 0.22, green: 0.3, blue: 0.44))
+                    .multilineTextAlignment(.center)
+                Text(reason)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color(red: 0.31, green: 0.35, blue: 0.4))
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 3) {
+                    ForEach(Array(game.fedAnimalTypes.prefix(8).enumerated()), id: \.offset) { item in
+                        Text(item.element.emoji).font(.system(size: 27))
+                    }
+                    if game.fedAnimalTypes.isEmpty {
+                        Text("🦁 🐒 🦓")
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(.white.opacity(0.64), in: RoundedRectangle(cornerRadius: 16))
+                HStack(spacing: 22) {
+                    postcardStat("FED", "\(game.animalsFed)")
+                    postcardStat("RUN STARS", "+\(game.starsEarnedThisRun) ⭐")
+                    postcardStat("TOTAL", "\(game.zooStars)")
+                }
+                VStack(spacing: 5) {
+                    Text(nextHatProgress)
+                        .font(.system(size: 10, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.indigo)
+                    ProgressView(value: nextHatFraction)
+                        .tint(.orange)
+                }
+                HStack(spacing: 10) {
+                    Button(action: game.start) {
+                        Text("PLAY AGAIN!")
+                            .font(.system(size: 14, weight: .black, design: .rounded))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .foregroundStyle(.white)
+                            .background(LinearGradient(colors: [.pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
+                    }
+                    .buttonStyle(BouncyButtonStyle())
+                    Button(action: game.returnToSelection) {
+                        Text("CHANGE ANIMALS")
+                            .font(.system(size: 11, weight: .black, design: .rounded))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .foregroundStyle(.indigo)
+                            .background(.white, in: Capsule())
+                    }
+                    .buttonStyle(BouncyButtonStyle())
+                }
+            }
+            .padding(22)
+            .frame(maxWidth: 350)
+            .background(LinearGradient(colors: [Color(red: 1, green: 0.96, blue: 0.75), Color(red: 0.78, green: 0.95, blue: 0.92)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 28))
+            .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white, lineWidth: 5))
+            .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
+            .padding(22)
+        }
+    }
+
+    private var nextHatProgress: String {
+        let nextHat = ZookeeperHat.allCases.first { !game.ownedHats.contains($0) }
+        guard let nextHat else { return "All hats collected! Superstar!" }
+        return "Next: \(nextHat.title) · \(game.zooStars)/\(nextHat.cost) ⭐"
+    }
+
+    private var nextHatFraction: Double {
+        guard let nextHat = ZookeeperHat.allCases.first(where: { !game.ownedHats.contains($0) }) else { return 1 }
+        return min(1, Double(game.zooStars) / Double(max(1, nextHat.cost)))
+    }
+
+    private var collectionSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack {
+                        Image(systemName: "star.fill").foregroundStyle(.yellow)
+                        Text("\(game.zooStars) Zoo Stars")
+                            .font(.system(size: 22, weight: .black, design: .rounded))
+                        Spacer()
+                        Text(game.equippedHat.emoji).font(.largeTitle)
+                    }
+                    Text("Zookeeper hats")
+                        .font(.headline.weight(.black))
+                    ForEach(ZookeeperHat.allCases) { hat in
+                        Button { game.selectHat(hat) } label: {
+                            HStack(spacing: 12) {
+                                Text(hat.emoji).font(.system(size: 32))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(hat.title).font(.system(size: 15, weight: .black, design: .rounded))
+                                    Text(game.ownedHats.contains(hat) ? (game.equippedHat == hat ? "Equipped" : "Tap to equip") : "\(hat.cost) Zoo Stars")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: game.equippedHat == hat ? "checkmark.circle.fill" : game.ownedHats.contains(hat) ? "circle" : "lock.fill")
+                                    .foregroundStyle(game.equippedHat == hat ? .green : .orange)
+                            }
+                            .padding(13)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Text("Zoo sticker book")
+                        .font(.headline.weight(.black))
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(AnimalType.allCases, id: \.self) { animal in
+                            VStack(spacing: 5) {
+                                Text(animal.emoji)
+                                    .font(.system(size: 35))
+                                    .saturation(game.animalFeedCounts[animal, default: 0] > 0 ? 1 : 0)
+                                Text(animal.title)
+                                    .font(.system(size: 10, weight: .black, design: .rounded))
+                                Text(String(repeating: "⭐", count: game.stickerStars(for: animal)))
+                                    .font(.system(size: 9))
+                                    .frame(height: 12)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 95)
+                            .background(game.animalFeedCounts[animal, default: 0] > 0 ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .background(LinearGradient(colors: [Color(red: 0.88, green: 0.96, blue: 1), Color(red: 1, green: 0.92, blue: 0.83)], startPoint: .top, endPoint: .bottom))
+            .navigationTitle("Zoo Collection")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { showCollection = false }
+                        .fontWeight(.bold)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func postcardStat(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(value).font(.system(size: 15, weight: .black, design: .rounded))
+            Text(label).font(.system(size: 8, weight: .heavy, design: .rounded)).foregroundStyle(.secondary)
         }
     }
 

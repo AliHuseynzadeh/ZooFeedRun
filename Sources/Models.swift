@@ -81,6 +81,55 @@ enum AnimalType: String, CaseIterable, Equatable, Hashable, Sendable {
     static let defaultSelection: Set<AnimalType> = [.lion, .monkey, .giraffe, .zebra]
 }
 
+enum Biome: Int, CaseIterable, Equatable, Sendable {
+    case sunnySavanna
+    case tropicalJungle
+    case candyMeadow
+
+    var title: String {
+        switch self {
+        case .sunnySavanna: "Sunny Savanna"
+        case .tropicalJungle: "Tropical Jungle"
+        case .candyMeadow: "Candy Meadow"
+        }
+    }
+
+    var welcomeMessage: String { "WELCOME TO \(title.uppercased())!" }
+}
+
+enum ZookeeperHat: String, CaseIterable, Identifiable, Sendable {
+    case safari
+    case crown
+    case chef
+    case space
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .safari: "Safari Hat"
+        case .crown: "Royal Gold Crown"
+        case .chef: "Chef Toque"
+        case .space: "Space Helmet"
+        }
+    }
+    var cost: Int {
+        switch self {
+        case .safari: 0
+        case .crown: 15
+        case .chef: 30
+        case .space: 50
+        }
+    }
+    var emoji: String {
+        switch self {
+        case .safari: "🧢"
+        case .crown: "👑"
+        case .chef: "👨‍🍳"
+        case .space: "🚀"
+        }
+    }
+}
+
 enum GameState: Equatable, Sendable {
     case menu
     case playing
@@ -93,6 +142,8 @@ enum FeedEvent: Equatable, Sendable {
     case damage(reason: String)
     case encouragement(String)
     case progress(score: Int, multiplier: Int)
+    case biomeChanged(Biome)
+    case feverEnded
 }
 
 struct ScoreStore {
@@ -104,6 +155,42 @@ struct ScoreStore {
 
     var highScore: Int { defaults.integer(forKey: "ZooFeedRun.highScore") }
     var totalAnimalsFed: Int { defaults.integer(forKey: "ZooFeedRun.totalAnimalsFed") }
+    var zooStars: Int { defaults.integer(forKey: "ZooFeedRun.zooStars") }
+
+    var ownedHats: Set<ZookeeperHat> {
+        let saved = defaults.stringArray(forKey: "ZooFeedRun.ownedHats") ?? [ZookeeperHat.safari.rawValue]
+        return Set(saved.compactMap(ZookeeperHat.init(rawValue:))).union([.safari])
+    }
+
+    var equippedHat: ZookeeperHat {
+        ZookeeperHat(rawValue: defaults.string(forKey: "ZooFeedRun.equippedHat") ?? "") ?? .safari
+    }
+
+    func animalFeedCount(_ animal: AnimalType) -> Int {
+        defaults.integer(forKey: "ZooFeedRun.sticker.\(animal.rawValue)")
+    }
+
+    func awardStars(_ amount: Int) {
+        guard amount > 0 else { return }
+        defaults.set(zooStars + amount, forKey: "ZooFeedRun.zooStars")
+    }
+
+    func purchaseHat(_ hat: ZookeeperHat) -> Bool {
+        guard !ownedHats.contains(hat), zooStars >= hat.cost else { return false }
+        defaults.set(zooStars - hat.cost, forKey: "ZooFeedRun.zooStars")
+        defaults.set((ownedHats.union([hat])).map(\.rawValue).sorted(), forKey: "ZooFeedRun.ownedHats")
+        equipHat(hat)
+        return true
+    }
+
+    func equipHat(_ hat: ZookeeperHat) {
+        guard ownedHats.contains(hat) else { return }
+        defaults.set(hat.rawValue, forKey: "ZooFeedRun.equippedHat")
+    }
+
+    func recordFeed(for animal: AnimalType) {
+        defaults.set(animalFeedCount(animal) + 1, forKey: "ZooFeedRun.sticker.\(animal.rawValue)")
+    }
 
     func record(score: Int, animalsFed: Int) {
         if score > highScore {
