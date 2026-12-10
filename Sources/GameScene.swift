@@ -107,12 +107,12 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         self.speedMultiplier = Float(speedMultiplier)
         running = true
         player.isHidden = false
-        player.speed = CGFloat(speedMultiplier)
+        updateActionSpeed(for: player)
     }
 
     func resumeRun() {
         running = true
-        player.speed = CGFloat(speedMultiplier)
+        updateActionSpeed(for: player)
     }
 
     func stopRun() {
@@ -125,23 +125,34 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
 
     func setSpeedMultiplier(_ multiplier: Double) {
         speedMultiplier = Float(multiplier)
-        player.speed = CGFloat(multiplier)
+        updateActionSpeed(for: player)
         for animal in animals {
-            animal.node.speed = CGFloat(multiplier)
+            updateActionSpeed(for: animal.node)
         }
         for projectile in projectiles {
-            projectile.node.speed = CGFloat(multiplier)
+            updateActionSpeed(for: projectile.node)
         }
+    }
+
+    private func updateActionSpeed(for root: SCNNode) {
+        let keys = ["run", "trot", "bounce", "bob", "spin"]
+        func update(_ node: SCNNode) {
+            for key in keys {
+                node.action(forKey: key)?.speed = CGFloat(speedMultiplier)
+            }
+        }
+        update(root)
+        root.enumerateChildNodes { node, _ in update(node) }
     }
 
     func throwFood(_ food: FoodType) {
         guard running else { return }
         let projectile = NodeFactory.makeFood(food)
-        projectile.speed = CGFloat(speedMultiplier)
         projectile.position = SCNVector3(targetLane.position, 1.2, 0.25)
         projectile.eulerAngles.x = -.pi / 2
-        projectile.runAction(.repeatForever(.rotateBy(x: 0, y: 0, z: .pi * 2, duration: 0.35)))
+        projectile.runAction(.repeatForever(.rotateBy(x: 0, y: 0, z: .pi * 2, duration: 0.35)), forKey: "spin")
         rootNode.addChildNode(projectile)
+        updateActionSpeed(for: projectile)
         projectiles.append(Projectile(node: projectile, type: food, age: 0))
     }
 
@@ -198,7 +209,7 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         let type = selectedAnimals[nextAnimalIndex % selectedAnimals.count]
         nextAnimalIndex += 1
         let node = NodeFactory.makeAnimal(type)
-        node.speed = CGFloat(speedMultiplier)
+        updateActionSpeed(for: node)
         node.position = SCNVector3(lane.position, 0, -58)
         rootNode.addChildNode(node)
         animals.append((node, type, lane, false))

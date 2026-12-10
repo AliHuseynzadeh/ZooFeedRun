@@ -284,18 +284,18 @@ enum NodeFactory {
         let khaki = UIColor(red: 0.76, green: 0.61, blue: 0.34, alpha: 1)
         let skin = UIColor(red: 0.91, green: 0.65, blue: 0.43, alpha: 1)
         root.addChildNode(capsule(0.43, 1.05, shirt, at: SCNVector3(0, 1.05, 0)))
-        let vestPanel = box(SCNVector3(0.63, 0.92, 0.16), vest, SCNVector3(0, 1.08, -0.40))
+        let vestPanel = box(SCNVector3(0.63, 0.92, 0.16), vest, at: SCNVector3(0, 1.08, -0.40))
         vestPanel.name = "vest"
         root.addChildNode(vestPanel)
         root.addChildNode(sphere(0.35, skin, at: SCNVector3(0, 1.91, 0)))
         root.addChildNode(capsule(0.11, 0.25, skin, at: SCNVector3(0, 1.55, 0)))
 
-        let backpack = box(SCNVector3(0.68, 0.78, 0.36), UIColor(red: 0.17, green: 0.46, blue: 0.30, alpha: 1), SCNVector3(0, 1.10, 0.48))
+        let backpack = box(SCNVector3(0.68, 0.78, 0.36), UIColor(red: 0.17, green: 0.46, blue: 0.30, alpha: 1), at: SCNVector3(0, 1.10, 0.48))
         backpack.name = "treatBackpack"
         root.addChildNode(backpack)
-        root.addChildNode(box(SCNVector3(0.40, 0.26, 0.08), UIColor(red: 0.96, green: 0.75, blue: 0.19, alpha: 1), SCNVector3(0, 0.88, 0.69)))
+        root.addChildNode(box(SCNVector3(0.40, 0.26, 0.08), UIColor(red: 0.96, green: 0.75, blue: 0.19, alpha: 1), at: SCNVector3(0, 0.88, 0.69)))
         for side in [-1.0, 1.0] {
-            let strap = box(SCNVector3(0.12, 0.78, 0.07), khaki, SCNVector3(Float(side * 0.29), 1.14, 0.39))
+            let strap = box(SCNVector3(0.12, 0.78, 0.07), khaki, at: SCNVector3(Float(side * 0.29), 1.14, 0.39))
             root.addChildNode(strap)
         }
         let neckerchief = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.2, height: 0.28))
@@ -327,7 +327,7 @@ enum NodeFactory {
             let leg = capsule(0.18, 0.68, khaki, at: SCNVector3(Float(side * 0.24), 0.40, 0))
             leg.name = "playerLeg"
             root.addChildNode(leg)
-            root.addChildNode(box(SCNVector3(0.34, 0.18, 0.43), UIColor(red: 0.32, green: 0.22, blue: 0.16, alpha: 1), SCNVector3(Float(side * 0.24), 0.10, -0.02)))
+            root.addChildNode(box(SCNVector3(0.34, 0.18, 0.43), UIColor(red: 0.32, green: 0.22, blue: 0.16, alpha: 1), at: SCNVector3(Float(side * 0.24), 0.10, -0.02)))
         }
         let run = SCNAction.repeatForever(.sequence([
             .group([.rotateTo(x: 0.42, y: 0, z: 0, duration: 0.22), .moveBy(x: 0, y: 0.065, z: 0, duration: 0.22)]),
@@ -433,7 +433,7 @@ enum NodeFactory {
                 patch.scale = SCNVector3(0.72, 1.1, 0.3)
                 root.addChildNode(patch)
                 for stripe in 0..<4 {
-                    let line = box(SCNVector3(0.10, 0.10, 0.72), black, SCNVector3(Float(side) * (0.18 + Float(stripe) * 0.11), 0.85 + Float(stripe % 2) * 0.2, 0.04))
+                    let line = box(SCNVector3(0.10, 0.10, 0.72), black, at: SCNVector3(Float(side) * (0.18 + Float(stripe) * 0.11), 0.85 + Float(stripe % 2) * 0.2, 0.04))
                     line.eulerAngles.z = Float(side) * (0.2 + Float(stripe) * 0.09)
                     root.addChildNode(line)
                 }
@@ -487,12 +487,12 @@ enum NodeFactory {
         badge.runAction(.repeatForever(.sequence([
             .moveBy(x: 0, y: 0.12, z: 0, duration: 0.65),
             .moveBy(x: 0, y: -0.12, z: 0, duration: 0.65)
-        ])))
+        ])), forKey: "bob")
         root.addChildNode(badge)
         root.runAction(.repeatForever(.sequence([
             .moveBy(x: 0, y: 0.07, z: 0, duration: 0.28),
             .moveBy(x: 0, y: -0.07, z: 0, duration: 0.28)
-        ])))
+        ])), forKey: "bounce")
         return root
     }
 
