@@ -17,7 +17,9 @@ final class GameViewModel: ObservableObject {
 
     let scene = GameScene()
     private let store = ScoreStore()
-    private let audioEngine = AVAudioEngine()
+    private var audioEngine: AVAudioEngine?
+    private var chimePlayer: AVAudioPlayerNode?
+    private var chimeFormat: AVAudioFormat?
     private var audioReady = false
 
     init() {
@@ -124,36 +126,52 @@ final class GameViewModel: ObservableObject {
 
     private func prepareAudio() {
         do {
-            try audioEngine.start()
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+
+            let engine = AVAudioEngine()
+            let player = AVAudioPlayerNode()
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: nil)
+
+            guard session.sampleRate > 0,
+                  let format = AVAudioFormat(
+                    standardFormatWithSampleRate: session.sampleRate,
+                    channels: 1
+                  ) else {
+                NSLog("ZooFeedRun audio engine could not determine the device sample rate")
+                return
+            }
+
+            engine.prepare()
+            try engine.start()
+            audioEngine = engine
+            chimePlayer = player
+            chimeFormat = format
             audioReady = true
         } catch {
             audioReady = false
+            audioEngine = nil
+            chimePlayer = nil
+            chimeFormat = nil
             NSLog("ZooFeedRun audio engine could not start: %@", error.localizedDescription)
         }
     }
 
     private func playChime() {
-        guard audioReady else { return }
-        let player = AVAudioPlayerNode()
-        audioEngine.attach(player)
-        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-        audioEngine.connect(player, to: audioEngine.mainMixerNode, format: format)
-        let frameCount: AVAudioFrameCount = 8_820
+        guard audioReady, let player = chimePlayer, let format = chimeFormat else { return }
+        let frameCount = AVAudioFrameCount(format.sampleRate * 0.2)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
               let channel = buffer.floatChannelData?[0] else { return }
         buffer.frameLength = frameCount
         for frame in 0..<Int(frameCount) {
-            let time = Double(frame) / 44_100
+            let time = Double(frame) / format.sampleRate
             let envelope = exp(-time * 5)
             let frequency = time < 0.1 ? 880.0 : 1174.66
             channel[frame] = Float(sin(2 * .pi * frequency * time) * envelope * 0.18)
         }
-        player.scheduleBuffer(buffer) { [weak self, weak player] in
-            Task { @MainActor in
-                guard let player else { return }
-                self?.audioEngine.detach(player)
-            }
-        }
+        player.scheduleBuffer(buffer)
         player.play()
     }
 }
