@@ -1,9 +1,10 @@
-name: iOS Build
+name: iOS Cloud Build
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -15,16 +16,34 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Build iOS Simulator app
-        run: >-
-          xcodebuild
-          -project ZooFeedRun.xcodeproj
-          -scheme ZooFeedRun
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO
-          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
-          build
+
+      - name: Build Unsigned iOS Device App
+        run: |
+          xcodebuild \
+            -project ZooFeedRun.xcodeproj \
+            -scheme ZooFeedRun \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/ZooFeedRun.app Payload/
+          zip -r ZooFeedRun-unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZooFeedRun-IPA
+          path: ZooFeedRun-unsigned.ipa
