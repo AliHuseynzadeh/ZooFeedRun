@@ -10,6 +10,7 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var combo = 0
     @Published private(set) var lives = 3
     @Published private(set) var animalsFed = 0
+    @Published private(set) var treatsThrown = 0
     @Published private(set) var gameState: GameState = .menu
     @Published var lastBannerMessage: String?
     @Published var damageFlashOpacity = 0.0
@@ -19,7 +20,7 @@ final class GameViewModel: ObservableObject {
     private let store = ScoreStore()
     private var audioEngine: AVAudioEngine?
     private var chimePlayer: AVAudioPlayerNode?
-    private var chimeFormat: AVAudioFormat?
+    private var chimeBuffer: AVAudioPCMBuffer?
     private var audioReady = false
 
     init() {
@@ -37,6 +38,7 @@ final class GameViewModel: ObservableObject {
         combo = 0
         lives = 3
         animalsFed = 0
+        treatsThrown = 0
         lastBannerMessage = nil
         damageFlashOpacity = 0
         gameState = .playing
@@ -64,6 +66,7 @@ final class GameViewModel: ObservableObject {
     func throwFood(_ food: FoodType) {
         guard gameState == .playing else { return }
         scene.throwFood(food)
+        treatsThrown += 1
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
 
@@ -135,43 +138,68 @@ final class GameViewModel: ObservableObject {
             engine.attach(player)
             engine.connect(player, to: engine.mainMixerNode, format: nil)
 
-            guard session.sampleRate > 0,
-                  let format = AVAudioFormat(
-                    standardFormatWithSampleRate: session.sampleRate,
-                    channels: 1
-                  ) else {
-                NSLog("ZooFeedRun audio engine could not determine the device sample rate")
+            engine.prepare()
+            try engine.start()
+            let format = player.outputFormat(forBus: 0)
+            guard format.sampleRate > 0,
+                  format.channelCount > 0,
+                  let buffer = Self.makeChimeBuffer(format: format) else {
+                NSLog("ZooFeedRun audio engine could not create a chime for the player output format")
                 return
             }
 
-            engine.prepare()
-            try engine.start()
             audioEngine = engine
             chimePlayer = player
-            chimeFormat = format
+            chimeBuffer = buffer
             audioReady = true
         } catch {
             audioReady = false
             audioEngine = nil
             chimePlayer = nil
-            chimeFormat = nil
+            chimeBuffer = nil
             NSLog("ZooFeedRun audio engine could not start: %@", error.localizedDescription)
         }
     }
 
     private func playChime() {
-        guard audioReady, let player = chimePlayer, let format = chimeFormat else { return }
-        let frameCount = AVAudioFrameCount(format.sampleRate * 0.2)
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
-              let channel = buffer.floatChannelData?[0] else { return }
-        buffer.frameLength = frameCount
-        for frame in 0..<Int(frameCount) {
-            let time = Double(frame) / format.sampleRate
-            let envelope = exp(-time * 5)
-            let frequency = time < 0.1 ? 880.0 : 1174.66
-            channel[frame] = Float(sin(2 * .pi * frequency * time) * envelope * 0.18)
+        guard audioReady,
+              let engine = audioEngine,
+              let player = chimePlayer,
+              let buffer = chimeBuffer,
+              player.engine != nil else { return }
+
+        if !engine.isRunning {
+            do {
+                try engine.start()
+            } catch {
+                NSLog("ZooFeedRun audio engine could not restart: %@", error.localizedDescription)
+                return
+            }
         }
+
+        let outputFormat = player.outputFormat(forBus: 0)
+        guard engine.isRunning,
+              buffer.frameLength > 0,
+              buffer.format.isEqual(outputFormat) else { return }
         player.scheduleBuffer(buffer)
         player.play()
+    }
+
+    private static func makeChimeBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let frameCount = AVAudioFrameCount(format.sampleRate * 0.2)
+        guard frameCount > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
+              let channels = buffer.floatChannelData else { return nil }
+        buffer.frameLength = frameCount
+        for channelIndex in 0..<Int(format.channelCount) {
+            let channel = channels[channelIndex]
+            for frame in 0..<Int(frameCount) {
+                let time = Double(frame) / format.sampleRate
+                let envelope = exp(-time * 5)
+                let frequency = time < 0.1 ? 880.0 : 1174.66
+                channel[frame] = Float(sin(2 * .pi * frequency * time) * envelope * 0.18)
+            }
+        }
+        return buffer
     }
 }

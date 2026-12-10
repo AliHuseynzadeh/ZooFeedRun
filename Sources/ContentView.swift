@@ -4,6 +4,7 @@ import UIKit
 
 struct ContentView: View {
     @ObservedObject var game: GameViewModel
+    @State private var logoBounced = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -31,7 +32,6 @@ struct ContentView: View {
 
                 Rectangle()
                     .fill(Color.red.opacity(game.damageFlashOpacity))
-                    .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .animation(.easeOut(duration: 0.4), value: game.damageFlashOpacity)
 
@@ -49,11 +49,21 @@ struct ContentView: View {
         VStack(spacing: 18) {
             Spacer()
             VStack(spacing: 8) {
-                Text("ZOO").font(.system(size: 50, weight: .black, design: .rounded)).foregroundStyle(.white)
-                Text("FEED RUN").font(.system(size: 30, weight: .heavy, design: .rounded)).tracking(5).foregroundStyle(Color.yellow)
-                Text("Feed the wild. Keep on running.").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+                Text("🦁  ZOO  🦒")
+                    .font(.system(size: 38, weight: .black, design: .rounded))
+                    .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
+                Text("FEED RUN")
+                    .font(.system(size: 34, weight: .heavy, design: .rounded))
+                    .tracking(3)
+                    .foregroundStyle(LinearGradient(colors: [.white, Color(red: 1, green: 0.83, blue: 0.25)], startPoint: .top, endPoint: .bottom))
+                    .shadow(color: .orange.opacity(0.55), radius: 12, y: 4)
+                Text("Feed the wild. Keep on running!")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.9))
             }
             .padding(.bottom, 8)
+            .scaleEffect(logoBounced ? 1.035 : 1)
+            .animation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true), value: logoBounced)
             HStack(spacing: 7) {
                 legend("🦁", "🥩", "LION")
                 legend("🐒", "🍌", "MONKEY")
@@ -61,24 +71,30 @@ struct ContentView: View {
                 legend("🦒", "🌿", "GIRAFFE")
             }
             .padding(12)
-            .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 18))
-            Text("BEST  \(game.highScore)")
-                .font(.caption.weight(.bold)).tracking(1)
-                .padding(.horizontal, 18).padding(.vertical, 9)
-                .background(.white.opacity(0.15), in: Capsule())
+            .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.35), lineWidth: 2))
+            statPill("BEST  \(game.highScore)", icon: "trophy.fill", tint: .yellow)
             Button(action: game.start) {
-                Text("START SAFARI")
-                    .font(.headline.weight(.black)).tracking(1)
-                    .foregroundStyle(Color(red: 0.16, green: 0.22, blue: 0.13))
-                    .frame(maxWidth: 260).padding(.vertical, 17)
-                    .background(Color(red: 0.98, green: 0.77, blue: 0.2), in: Capsule())
+                HStack(spacing: 9) {
+                    Text("PLAY!")
+                    Image(systemName: "arrow.right")
+                }
+                .font(.system(size: 23, weight: .black, design: .rounded))
+                .tracking(1)
+                .foregroundStyle(Color(red: 0.28, green: 0.2, blue: 0.08))
+                .frame(maxWidth: 280).padding(.vertical, 17)
+                .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.34), Color(red: 1, green: 0.66, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 3))
+                .shadow(color: .black.opacity(0.3), radius: 0, y: 6)
             }
+            .buttonStyle(BouncyButtonStyle())
             Spacer()
             Text("SWIPE OR TAP ARROWS TO MOVE · FEED WITH THE BUTTONS")
-                .font(.system(size: 9, weight: .bold)).tracking(0.7).foregroundStyle(.white.opacity(0.75))
-                .padding(.bottom, 22)
+                .font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(0.7).foregroundStyle(.white.opacity(0.84))
+                .padding(.bottom, 12)
         }
         .padding(.horizontal, 20)
+        .onAppear { logoBounced = true }
     }
 
     private func legend(_ animal: String, _ food: String, _ name: String) -> some View {
@@ -92,30 +108,53 @@ struct ContentView: View {
     private func gameplayHUD(bottomInset: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("SCORE").font(.system(size: 10, weight: .heavy)).tracking(1.4).foregroundStyle(.white.opacity(0.75))
-                    Text("\(game.score)").font(.system(size: 30, weight: .black, design: .rounded))
-                    Text("COMBO  ×\(game.combo)  ·  MULTI ×\(game.scoreMultiplier)")
-                        .font(.system(size: 10, weight: .bold)).foregroundStyle(Color.yellow)
-                }
+                statPill("SCORE  \(game.score)", icon: "star.fill", tint: .yellow)
                 Spacer()
                 HStack(spacing: 3) {
                     ForEach(0..<3, id: \.self) { index in
                         Image(systemName: index < game.lives ? "heart.fill" : "heart")
-                            .foregroundStyle(index < game.lives ? Color.red : Color.white.opacity(0.5))
+                            .foregroundStyle(index < game.lives ? Color(red: 1, green: 0.34, blue: 0.43) : Color.white.opacity(0.5))
                     }
-                }.font(.title3)
+                }.font(.system(size: 14, weight: .black))
                 Button(action: game.pause) {
                     Image(systemName: "pause.fill").font(.headline).frame(width: 42, height: 42)
-                        .background(.black.opacity(0.35), in: Circle())
-                }.padding(.leading, 7)
+                        .background(.white.opacity(0.28), in: Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.75), lineWidth: 2))
+                        .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
+                }
+                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 22).padding(.top, 12)
+            .padding(.horizontal, 14).padding(.top, 10)
+
+            HStack(spacing: 8) {
+                statPill("FED  \(game.animalsFed)", icon: "pawprint.fill", tint: Color(red: 0.42, green: 0.92, blue: 0.59))
+                statPill("TREATS  \(game.treatsThrown)", icon: "takeoutbag.and.cup.and.straw.fill", tint: Color(red: 1, green: 0.66, blue: 0.42))
+            }
+            .padding(.top, 5)
+
+            HStack(spacing: 9) {
+                Text("COMBO  ×\(game.combo)  ·  MULTI ×\(game.scoreMultiplier)")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.black.opacity(0.2))
+                        Capsule()
+                            .fill(LinearGradient(colors: [.pink, .orange, .yellow, .green, .cyan], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: proxy.size.width * CGFloat(game.combo) / 5)
+                            .shadow(color: .yellow.opacity(game.combo > 2 ? 0.75 : 0), radius: 6)
+                    }
+                }
+                .frame(height: 10)
+            }
+            .padding(.horizontal, 18).padding(.top, 8)
+            .animation(.spring(response: 0.35), value: game.combo)
 
             if let message = game.lastBannerMessage {
                 Text(message).font(.caption.weight(.bold)).lineLimit(1)
                     .padding(.horizontal, 15).padding(.vertical, 9)
-                    .background(.black.opacity(0.55), in: Capsule())
+                    .background(.black.opacity(0.58), in: Capsule())
+                    .overlay(Capsule().stroke(.white.opacity(0.65), lineWidth: 2))
                     .padding(.top, 12)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -137,9 +176,11 @@ struct ContentView: View {
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 68)
-                        .background(foodColor(food).opacity(0.9), in: RoundedRectangle(cornerRadius: 17))
+                        .background(LinearGradient(colors: [foodColor(food).opacity(0.98), foodColor(food).opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.7), lineWidth: 2))
+                        .shadow(color: .black.opacity(0.22), radius: 0, y: 4)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(BouncyButtonStyle())
                     .accessibilityLabel("Throw \(food.title), key \(FoodType.allCases.firstIndex(of: food)! + 1)")
                 }
             }
@@ -181,38 +222,71 @@ struct ContentView: View {
 
     private func overlayCard(title: String, subtitle: String, reason: String?, button: String, action: @escaping () -> Void) -> some View {
         ZStack {
-            Color.black.opacity(0.42).ignoresSafeArea()
+            Color.black.opacity(0.42)
             VStack(spacing: 14) {
                 Text(title).font(.system(size: 27, weight: .black, design: .rounded)).tracking(1)
                 Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.8))
                 if let reason {
                     Text(reason).font(.caption.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(Color(red: 1, green: 0.67, blue: 0.57))
+                    Text(String(repeating: "⭐", count: min(3, max(1, game.score / 500 + 1))))
+                        .font(.system(size: 29))
+                        .shadow(color: .yellow.opacity(0.8), radius: 9)
+                    Text("STARS EARNED").font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.2).foregroundStyle(.white.opacity(0.75))
                     HStack(spacing: 24) {
                         stat("SCORE", "\(game.score)")
                         stat("BEST", "\(game.highScore)")
                         stat("FED", "\(game.animalsFed)")
-                    }.padding(.vertical, 8)
+                    }
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 18)
+                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 18))
                 }
                 Button(action: action) {
-                    Text(button).font(.headline.weight(.black)).tracking(1)
+                    Text(button).font(.system(size: 17, weight: .black, design: .rounded)).tracking(1)
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
                         .foregroundStyle(Color(red: 0.16, green: 0.22, blue: 0.13))
-                        .background(Color.yellow, in: Capsule())
+                        .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.36), Color(red: 1, green: 0.67, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 2))
+                        .shadow(color: .black.opacity(0.26), radius: 0, y: 5)
                 }
-                .padding(.top, 4)
+                .buttonStyle(BouncyButtonStyle())
+                .padding(.top, 5)
             }
             .padding(26).frame(maxWidth: 350)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28))
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.2), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.55), lineWidth: 2))
+            .shadow(color: .black.opacity(0.26), radius: 16, y: 10)
             .padding(24)
         }
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(spacing: 4) {
-            Text(value).font(.title2.weight(.black))
-            Text(label).font(.system(size: 9, weight: .heavy)).tracking(1).foregroundStyle(.white.opacity(0.65))
+            Text(value).font(.system(size: 21, weight: .black, design: .rounded))
+            Text(label).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(1).foregroundStyle(.white.opacity(0.72))
         }
+    }
+
+    private func statPill(_ title: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).foregroundStyle(tint)
+            Text(title).foregroundStyle(.white)
+        }
+        .font(.system(size: 10, weight: .black, design: .rounded))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.black.opacity(0.4), in: Capsule())
+        .overlay(Capsule().stroke(tint.opacity(0.9), lineWidth: 2))
+        .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
+    }
+}
+
+private struct BouncyButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .offset(y: configuration.isPressed ? 3 : 0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.55), value: configuration.isPressed)
     }
 }
 
@@ -227,7 +301,7 @@ private struct SceneHost: UIViewRepresentable {
         view.preferredFramesPerSecond = 60
         view.antialiasingMode = .multisampling4X
         view.rendersContinuously = true
-        view.backgroundColor = UIColor(red: 0.65, green: 0.79, blue: 0.87, alpha: 1)
+        view.backgroundColor = UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 1)
         view.isUserInteractionEnabled = true
         return view
     }

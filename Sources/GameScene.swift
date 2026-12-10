@@ -14,6 +14,7 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     private let cameraNode = SCNNode()
     private let player = NodeFactory.makePlayer()
     private var tracks: [SCNNode] = []
+    private var clouds: [SCNNode] = []
     private var animals: [(node: SCNNode, type: AnimalType, lane: Lane, hit: Bool)] = []
     private var projectiles: [Projectile] = []
     private var targetLane: Lane = .center
@@ -29,12 +30,13 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
 
     override init() {
         super.init()
-        background.contents = UIColor(red: 0.65, green: 0.79, blue: 0.87, alpha: 1)
-        fogColor = UIColor(red: 0.74, green: 0.82, blue: 0.78, alpha: 1)
-        fogStartDistance = 45
-        fogEndDistance = 95
+        background.contents = NodeFactory.makeSkyGradient()
+        fogColor = UIColor(red: 0.86, green: 0.92, blue: 0.78, alpha: 1)
+        fogStartDistance = 38
+        fogEndDistance = 90
         setupCamera()
         setupLighting()
+        setupClouds()
         rootNode.addChildNode(player)
         for index in 0..<4 {
             let track = NodeFactory.makeTrackSegment()
@@ -64,14 +66,37 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         let ambient = SCNNode()
         ambient.light = SCNLight()
         ambient.light?.type = .ambient
-        ambient.light?.color = UIColor(white: 0.72, alpha: 1)
+        ambient.light?.color = UIColor(red: 0.73, green: 0.90, blue: 1, alpha: 1)
+        ambient.light?.intensity = 470
         rootNode.addChildNode(ambient)
         let sun = SCNNode()
         sun.light = SCNLight()
         sun.light?.type = .directional
-        sun.light?.intensity = 950
+        sun.light?.color = UIColor(red: 1, green: 0.98, blue: 0.88, alpha: 1)
+        sun.light?.intensity = 1050
+        sun.light?.castsShadow = true
+        sun.light?.shadowMode = .deferred
+        sun.light?.shadowRadius = 7
+        sun.light?.shadowColor = UIColor(white: 0.18, alpha: 0.24)
         sun.eulerAngles = SCNVector3(-0.75, 0.5, 0)
         rootNode.addChildNode(sun)
+
+        let rim = SCNNode()
+        rim.light = SCNLight()
+        rim.light?.type = .directional
+        rim.light?.color = UIColor(red: 0.48, green: 0.79, blue: 1, alpha: 1)
+        rim.light?.intensity = 360
+        rim.eulerAngles = SCNVector3(-0.35, -.pi / 2, 0)
+        rootNode.addChildNode(rim)
+    }
+
+    private func setupClouds() {
+        for index in 0..<5 {
+            let cloud = NodeFactory.makeCloud()
+            cloud.position = SCNVector3(Float(index % 2 == 0 ? -1 : 1) * (8 + Float(index)), 11 + Float(index % 3), -Float(index) * 22 - 12)
+            rootNode.addChildNode(cloud)
+            clouds.append(cloud)
+        }
     }
 
     func startRun() {
@@ -125,6 +150,12 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
             track.position.z += runSpeed * Float(delta)
             if track.position.z > 28 {
                 track.position.z -= 112
+            }
+        }
+        for cloud in clouds {
+            cloud.position.x += Float(delta) * 0.38
+            if cloud.position.x > 18 {
+                cloud.position.x = -18
             }
         }
         spawnTimer -= delta
@@ -239,6 +270,13 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         stars.spreadingAngle = 180
         stars.particleVelocity = 3
         animal.addParticleSystem(stars)
+        let popup = NodeFactory.makePopup("+1")
+        popup.position = SCNVector3(0, 3.1, 0.35)
+        animal.addChildNode(popup)
+        popup.runAction(.sequence([
+            .group([.moveBy(x: 0, y: 0.75, z: 0, duration: 0.7), .fadeOut(duration: 0.7)]),
+            .removeFromParentNode()
+        ]))
         animal.runAction(.sequence([
             .group([.moveBy(x: 0, y: 0.8, z: 0, duration: 0.22), .rotateBy(x: 0, y: .pi * 2, z: 0, duration: 0.44)]),
             .moveBy(x: 0, y: -0.8, z: 0, duration: 0.22)
