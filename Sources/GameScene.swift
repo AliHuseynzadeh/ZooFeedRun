@@ -16,7 +16,6 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     private let player = NodeFactory.makePlayer()
     private var tracks: [SCNNode] = []
     private var clouds: [SCNNode] = []
-    private var biomeProps: [SCNNode] = []
     private var feverStrips: [SCNNode] = []
     private var feverAura: SCNNode?
     private var selectedAnimals: [AnimalType] = AnimalType.allCases
@@ -301,18 +300,6 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
             projectiles[index].age += delta
             let projectile = projectiles[index]
             projectile.node.position.z -= (runSpeed + 18) * delta
-            if feverRemaining != nil,
-               projectile.age > 0.7,
-               abs(projectile.node.position.z - player.position.z) < 4 {
-                let attraction = min(1, delta * 5)
-                projectile.node.position.x += (player.position.x - projectile.node.position.x) * attraction
-                projectile.node.position.z += (player.position.z + 0.2 - projectile.node.position.z) * attraction
-                if abs(projectile.node.position.z - player.position.z) < 0.65 {
-                    projectile.node.removeFromParentNode()
-                    projectiles.remove(at: index)
-                    continue
-                }
-            }
             let flightProgress = min(1, projectile.age / 1.2)
             projectile.node.position.y = 1.2 + 3.2 * flightProgress * (1 - flightProgress)
             var collision: Int?
@@ -323,6 +310,19 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
                    abs(projectile.node.position.y - 1.2) < 1.6 {
                     collision = animalIndex
                     break
+                }
+            }
+            if collision == nil,
+               feverRemaining != nil,
+               projectile.age > 1.2,
+               abs(projectile.node.position.z - player.position.z) < 45 {
+                let attraction = min(1, delta * 5)
+                projectile.node.position.x += (player.position.x - projectile.node.position.x) * attraction
+                projectile.node.position.z += (player.position.z + 0.2 - projectile.node.position.z) * attraction
+                if abs(projectile.node.position.z - player.position.z) < 0.65 {
+                    projectile.node.removeFromParentNode()
+                    projectiles.remove(at: index)
+                    continue
                 }
             }
             if let animalIndex = collision {
@@ -471,7 +471,6 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
             track.childNodes.filter { $0.name == "biomeProps" }.forEach { $0.removeFromParentNode() }
             let props = NodeFactory.makeBiomeProps(biome)
             track.addChildNode(props)
-            biomeProps.append(props)
         }
         SCNTransaction.commit()
         if animated {

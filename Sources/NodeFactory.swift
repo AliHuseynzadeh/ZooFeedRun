@@ -457,7 +457,7 @@ enum NodeFactory {
                     palm.addChildNode(trunkNode)
                     for leafIndex in 0..<6 {
                         let leaf = SCNCone(topRadius: 0.02, bottomRadius: 0.18, height: 2.1)
-                        leaf.firstMaterial = material(UIColor(red: 0.1, green: 0.56 + Double(leafIndex % 2) * 0.12, blue: 0.31, alpha: 1))
+                        leaf.firstMaterial = material(UIColor(red: 0.1, green: 0.56 + CGFloat(leafIndex % 2) * 0.12, blue: 0.31, alpha: 1))
                         let leafNode = SCNNode(geometry: leaf)
                         leafNode.position = SCNVector3(Float(cos(Double(leafIndex) * .pi / 3)) * 0.62, 3.05, Float(sin(Double(leafIndex) * .pi / 3)) * 0.62)
                         leafNode.eulerAngles.z = Float(cos(Double(leafIndex) * .pi / 3)) * 0.8
@@ -486,7 +486,7 @@ enum NodeFactory {
                     let candyNode = SCNNode(geometry: candy)
                     candyNode.position = SCNVector3(x, 1.85, z)
                     root.addChildNode(candyNode)
-                    let mushroom = makeMushroom(color: UIColor(red: 1, green: 0.31 + Double(index % 2) * 0.22, blue: 0.49, alpha: 1))
+                    let mushroom = makeMushroom(color: UIColor(red: 1, green: 0.31 + CGFloat(index % 2) * 0.22, blue: 0.49, alpha: 1))
                     mushroom.position = SCNVector3(x - Float(side) * 1.15, 0, z - 1.8)
                     root.addChildNode(mushroom)
                 }
