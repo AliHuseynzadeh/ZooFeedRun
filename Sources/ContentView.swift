@@ -202,11 +202,15 @@ struct ContentView: View {
             .animation(.spring(response: 0.4), value: game.feverProgress)
             .animation(.easeInOut, value: game.isFeverActive)
 
-            Text(game.currentBiome.title.uppercased())
-                .font(.system(size: 8, weight: .black, design: .rounded))
-                .tracking(1.3)
-                .foregroundStyle(.white.opacity(0.78))
-                .padding(.top, 4)
+            Text(game.currentSeason.badge)
+                .font(.system(size: 10, weight: .black, design: .rounded))
+                .tracking(0.7)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.black.opacity(0.38), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.7), lineWidth: 1))
+                .padding(.top, 5)
             if let currentLevel = game.currentLevel, let level = ZooLevel.level(currentLevel) {
                 Text("LEVEL \(currentLevel) · FED \(game.animalsFed)/\(level.feedingGoal)")
                     .font(.system(size: 10, weight: .black, design: .rounded))
@@ -339,7 +343,9 @@ struct ContentView: View {
                         Text(item.element.emoji).font(.system(size: 27))
                     }
                     if game.fedAnimalTypes.isEmpty {
-                        Text("🦁 🐒 🦓")
+                        ForEach(AnimalType.allCases.filter { game.selectedAnimals.contains($0) }, id: \.self) { animal in
+                            Text(animal.emoji).font(.system(size: 27))
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -589,7 +595,7 @@ private struct MainMenuView: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 14) {
                 VStack(spacing: 4) {
-                    Text("🦁  ZooFeedRunner_v5  🦒")
+                    Text("🦁  ZooFeedRunner_v6  🦒")
                         .font(.system(size: 27, weight: .black, design: .rounded))
                         .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
                     Text("A happy little run through the zoo!")
@@ -764,15 +770,23 @@ private struct LevelMapView: View {
                     .font(.system(size: 17, weight: .black, design: .rounded))
                     .frame(width: 42, height: 42)
                     .background(isUnlocked ? Color.green.opacity(0.18) : Color.gray.opacity(0.16), in: RoundedRectangle(cornerRadius: 13))
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(level.title)
                         .font(.system(size: 15, weight: .black, design: .rounded))
                         .foregroundStyle(Color(red: 0.12, green: 0.16, blue: 0.22))
-                    Text("\(level.biome.title.uppercased()) · FEED \(level.feedingGoal)")
-                        .font(.system(size: 9, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 5) {
+                        Text(level.season.badge)
+                            .font(.system(size: 8, weight: .black, design: .rounded))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.green.opacity(0.13), in: Capsule())
+                        Text("FEED \(level.feedingGoal)")
+                            .font(.system(size: 9, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(level.animalRoster.map(\.emoji).joined())
+                        .font(.system(size: 14))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 1) {
@@ -796,7 +810,7 @@ private struct LevelMapView: View {
         .buttonStyle(.plain)
         .contentShape(Rectangle())
         .disabled(!isUnlocked)
-        .accessibilityLabel("\(level.title), \(level.biome.title), feed \(level.feedingGoal), \(rating) stars\(isUnlocked ? "" : ", locked")")
+        .accessibilityLabel("\(level.title), \(level.season.title), animals: \(level.animalRoster.map(\.title).joined(separator: ", ")), feed \(level.feedingGoal), \(rating) stars\(isUnlocked ? "" : ", locked")")
     }
 }
 

@@ -33,7 +33,8 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     private var running = false
     private var trauma: Float = 0
     private var fedAnimalCount = 0
-    private var currentBiome: Biome = .sunnySavanna
+    private var currentSeason: Season = .spring
+    private var cyclesSeasons = false
     private var feverRemaining: TimeInterval?
     private var random = SystemRandomNumberGenerator()
 
@@ -66,7 +67,7 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
             rootNode.addChildNode(track)
         }
         player.position.z = 0
-        applyBiome(.sunnySavanna, animated: false)
+        applySeason(.spring, animated: false)
     }
 
     required init?(coder: NSCoder) {
@@ -119,12 +120,14 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         }
     }
 
-    func startRun(animals: [AnimalType], speedMultiplier: Double, hat: ZookeeperHat, biome: Biome = .sunnySavanna) {
+    func startRun(animals: [AnimalType], speedMultiplier: Double, hat: ZookeeperHat, season: Season, cyclesSeasons: Bool) {
         clearRun()
         rootNode.isPaused = false
         selectedAnimals = animals
         self.speedMultiplier = Float(speedMultiplier)
-        applyBiome(biome, animated: false)
+        currentSeason = season
+        self.cyclesSeasons = cyclesSeasons
+        applySeason(season, animated: false)
         setHat(hat)
         running = true
         player.isHidden = false
@@ -132,15 +135,16 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     }
 
     func setHat(_ hat: ZookeeperHat) {
-        player.childNodes.filter { $0.name == "equippedHat" }.forEach { $0.removeFromParentNode() }
+        guard let headNode = player.childNode(withName: "headNode", recursively: false) else { return }
+        headNode.childNodes.filter { $0.name == "equippedHat" }.forEach { $0.removeFromParentNode() }
         let showSafariHat = hat == .safari
-        player.enumerateChildNodes { node, _ in
+        headNode.enumerateChildNodes { node, _ in
             if node.name == "defaultHat" {
                 node.isHidden = !showSafariHat
             }
         }
         if !showSafariHat {
-            player.addChildNode(NodeFactory.makeHat(hat))
+            headNode.addChildNode(NodeFactory.makeHat(hat))
         }
     }
 
@@ -339,9 +343,9 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
                     animals[animalIndex].hit = true
                     animals.remove(at: animalIndex)
                     fedAnimalCount += 1
-                    if fedAnimalCount.isMultiple(of: 12) {
-                        let nextBiome = Biome.allCases[(currentBiome.rawValue + 1) % Biome.allCases.count]
-                        applyBiome(nextBiome, animated: true)
+                    if cyclesSeasons && fedAnimalCount.isMultiple(of: 10) {
+                        let nextSeason = Season.allCases[(currentSeason.rawValue + 1) % Season.allCases.count]
+                        applySeason(nextSeason, animated: true)
                     }
                     if feverRemaining != nil {
                         player.runAction(.sequence([
@@ -434,50 +438,64 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         feverStrips.forEach { $0.isHidden = true }
     }
 
-    private func applyBiome(_ biome: Biome, animated: Bool) {
-        currentBiome = biome
+    private func applySeason(_ season: Season, animated: Bool) {
+        currentSeason = season
         let road: UIColor
         let grass: UIColor
         let ambient: UIColor
         let sunlight: UIColor
         let fog: UIColor
-        switch biome {
-        case .sunnySavanna:
-            road = UIColor(red: 0.68, green: 0.48, blue: 0.23, alpha: 1)
-            grass = UIColor(red: 0.12, green: 0.48, blue: 0.18, alpha: 1)
-            ambient = UIColor(red: 0.79, green: 0.88, blue: 0.73, alpha: 1)
-            sunlight = UIColor(red: 1, green: 0.88, blue: 0.63, alpha: 1)
-            fog = UIColor(red: 0.91, green: 0.84, blue: 0.62, alpha: 1)
-        case .tropicalJungle:
-            road = UIColor(red: 0.32, green: 0.42, blue: 0.34, alpha: 1)
-            grass = UIColor(red: 0.04, green: 0.34, blue: 0.25, alpha: 1)
-            ambient = UIColor(red: 0.45, green: 0.82, blue: 0.73, alpha: 1)
-            sunlight = UIColor(red: 0.66, green: 1, blue: 0.78, alpha: 1)
-            fog = UIColor(red: 0.52, green: 0.78, blue: 0.68, alpha: 1)
-        case .candyMeadow:
-            road = UIColor(red: 0.94, green: 0.62, blue: 0.68, alpha: 1)
-            grass = UIColor(red: 0.43, green: 0.78, blue: 0.57, alpha: 1)
-            ambient = UIColor(red: 0.89, green: 0.8, blue: 1, alpha: 1)
-            sunlight = UIColor(red: 1, green: 0.78, blue: 0.88, alpha: 1)
-            fog = UIColor(red: 0.92, green: 0.74, blue: 0.83, alpha: 1)
+        let pathStone: UIColor
+        switch season {
+        case .spring:
+            road = UIColor(red: 0.76, green: 0.61, blue: 0.43, alpha: 1)
+            grass = UIColor(red: 0.48, green: 0.72, blue: 0.34, alpha: 1)
+            ambient = UIColor(red: 0.82, green: 0.94, blue: 0.90, alpha: 1)
+            sunlight = UIColor(red: 0.95, green: 0.98, blue: 0.85, alpha: 1)
+            fog = UIColor(red: 0.74, green: 0.88, blue: 0.84, alpha: 1)
+            pathStone = UIColor(red: 0.78, green: 0.69, blue: 0.52, alpha: 1)
+        case .summer:
+            road = UIColor(red: 0.72, green: 0.52, blue: 0.28, alpha: 1)
+            grass = UIColor(red: 0.05, green: 0.39, blue: 0.18, alpha: 1)
+            ambient = UIColor(red: 0.82, green: 0.94, blue: 0.72, alpha: 1)
+            sunlight = UIColor(red: 1, green: 0.95, blue: 0.55, alpha: 1)
+            fog = UIColor(red: 0.94, green: 0.88, blue: 0.62, alpha: 1)
+            pathStone = UIColor(red: 0.71, green: 0.57, blue: 0.35, alpha: 1)
+        case .autumn:
+            road = UIColor(red: 0.53, green: 0.34, blue: 0.20, alpha: 1)
+            grass = UIColor(red: 0.63, green: 0.37, blue: 0.17, alpha: 1)
+            ambient = UIColor(red: 0.98, green: 0.73, blue: 0.49, alpha: 1)
+            sunlight = UIColor(red: 1, green: 0.74, blue: 0.46, alpha: 1)
+            fog = UIColor(red: 0.86, green: 0.58, blue: 0.36, alpha: 1)
+            pathStone = UIColor(red: 0.56, green: 0.38, blue: 0.25, alpha: 1)
+        case .winter:
+            road = UIColor(red: 0.65, green: 0.78, blue: 0.88, alpha: 1)
+            grass = UIColor(red: 0.87, green: 0.94, blue: 0.97, alpha: 1)
+            ambient = UIColor(red: 0.78, green: 0.88, blue: 1, alpha: 1)
+            sunlight = UIColor(red: 0.82, green: 0.91, blue: 1, alpha: 1)
+            fog = UIColor(red: 0.82, green: 0.91, blue: 0.98, alpha: 1)
+            pathStone = UIColor(red: 0.72, green: 0.84, blue: 0.94, alpha: 1)
         }
         SCNTransaction.begin()
         SCNTransaction.animationDuration = animated ? 1.4 : 0
         fogColor = fog
         ambientLightNode.light?.color = ambient
         sunLightNode.light?.color = sunlight
-        sunLightNode.light?.intensity = biome == .tropicalJungle ? 790 : 1050
-        background.contents = NodeFactory.makeSkyGradient(for: biome)
+        sunLightNode.light?.intensity = season == .winter ? 820 : 1050
+        background.contents = NodeFactory.makeSkyGradient(for: season)
         for track in tracks {
             track.childNode(withName: "roadSurface", recursively: false)?.geometry?.firstMaterial?.diffuse.contents = road
             track.childNode(withName: "grassSurface", recursively: false)?.geometry?.firstMaterial?.diffuse.contents = grass
-            track.childNodes.filter { $0.name == "biomeProps" }.forEach { $0.removeFromParentNode() }
-            let props = NodeFactory.makeBiomeProps(biome)
+            track.childNodes.filter { $0.name == "pathStone" }.forEach {
+                $0.geometry?.firstMaterial?.diffuse.contents = pathStone
+            }
+            track.childNodes.filter { $0.name == "seasonProps" }.forEach { $0.removeFromParentNode() }
+            let props = NodeFactory.makeSeasonProps(season)
             track.addChildNode(props)
         }
         SCNTransaction.commit()
         if animated {
-            onEvent?(.biomeChanged(biome))
+            onEvent?(.seasonChanged(season))
             let confetti = SCNNode()
             let particles = SCNParticleSystem()
             particles.birthRate = 180

@@ -23,8 +23,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.alihuseynzadeh.ZooFeedRun
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_KEY_CFBundleDisplayName: ZooFeedRunner_v5
-        MARKETING_VERSION: "5.0"
-        CURRENT_PROJECT_VERSION: "5"
+        INFOPLIST_KEY_CFBundleDisplayName: ZooFeedRunner_v6
+        MARKETING_VERSION: "6.0"
+        CURRENT_PROJECT_VERSION: "6"
     info:
       path: Resources/Info.plist

@@ -94,34 +94,50 @@ enum AnimalType: String, CaseIterable, Equatable, Hashable, Sendable {
     static let defaultSelection: Set<AnimalType> = [.lion, .monkey, .giraffe, .zebra]
 }
 
-enum Biome: Int, CaseIterable, Equatable, Sendable {
-    case sunnySavanna
-    case tropicalJungle
-    case candyMeadow
+enum Season: Int, CaseIterable, Equatable, Sendable {
+    case spring
+    case summer
+    case autumn
+    case winter
 
     var title: String {
         switch self {
-        case .sunnySavanna: "Sunny Savanna"
-        case .tropicalJungle: "Tropical Jungle"
-        case .candyMeadow: "Candy Meadow"
+        case .spring: "Spring Meadow"
+        case .summer: "Sunny Summer"
+        case .autumn: "Golden Autumn"
+        case .winter: "Snowy Winter"
         }
     }
 
-    var welcomeMessage: String { "WELCOME TO \(title.uppercased())!" }
+    var badge: String {
+        switch self {
+        case .spring: "🌸 SPRING"
+        case .summer: "☀️ SUMMER"
+        case .autumn: "🍂 AUTUMN"
+        case .winter: "❄️ WINTER"
+        }
+    }
+
+    var welcomeMessage: String { badge }
 }
 
 struct ZooLevel: Identifiable, Equatable, Sendable {
     let number: Int
-    let biome: Biome
+    let season: Season
     let feedingGoal: Int
 
     var id: Int { number }
     var title: String { "Level \(number)" }
+    var animalRoster: [AnimalType] {
+        let animals = AnimalType.allCases
+        let start = (number - 1) * 3 % animals.count
+        return (0..<4).map { animals[(start + $0) % animals.count] }
+    }
 
     static let all: [ZooLevel] = (1...12).map { number in
         ZooLevel(
             number: number,
-            biome: Biome.allCases[(number - 1) / 4],
+            season: Season.allCases[(number - 1) / 3],
             feedingGoal: number + 4
         )
     }
@@ -143,7 +159,7 @@ enum ZookeeperHat: String, CaseIterable, Identifiable, Sendable {
         case .safari: "Safari Hat"
         case .crown: "Royal Gold Crown"
         case .chef: "Chef Toque"
-        case .space: "Space Helmet"
+        case .space: "Astronaut Helmet"
         }
     }
     var cost: Int {
@@ -176,7 +192,7 @@ enum FeedEvent: Equatable, Sendable {
     case damage(reason: String)
     case encouragement(String)
     case progress(score: Int, multiplier: Int)
-    case biomeChanged(Biome)
+    case seasonChanged(Season)
     case feverEnded
 }
 

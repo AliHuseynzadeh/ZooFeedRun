@@ -28,7 +28,7 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var starsEarnedThisRun = 0
     @Published private(set) var feverProgress = 0.0
     @Published private(set) var isFeverActive = false
-    @Published private(set) var currentBiome: Biome = .sunnySavanna
+    @Published private(set) var currentSeason: Season = .spring
 
     let scene = GameScene()
     private let store = ScoreStore()
@@ -89,8 +89,8 @@ final class GameViewModel: ObservableObject {
         fedAnimalTypes = []
         feverProgress = 0
         isFeverActive = false
-        let startingBiome = number.flatMap(ZooLevel.level)?.biome ?? .sunnySavanna
-        currentBiome = startingBiome
+        let startingSeason = number.flatMap(ZooLevel.level)?.season ?? .spring
+        currentSeason = startingSeason
         didRecordRun = false
         encouragement = "Let's feed some friends!"
         lastBannerMessage = nil
@@ -99,7 +99,8 @@ final class GameViewModel: ObservableObject {
             animals: AnimalType.allCases.filter { selectedAnimals.contains($0) },
             speedMultiplier: speedMultiplier,
             hat: equippedHat,
-            biome: startingBiome
+            season: startingSeason,
+            cyclesSeasons: number == nil
         )
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
@@ -254,9 +255,9 @@ final class GameViewModel: ObservableObject {
         case .encouragement(let message):
             encouragement = message
             showBanner(message)
-        case .biomeChanged(let biome):
-            currentBiome = biome
-            showBanner(biome.welcomeMessage)
+        case .seasonChanged(let season):
+            currentSeason = season
+            showBanner(season.welcomeMessage)
         case .feverEnded:
             isFeverActive = false
             feverProgress = 0

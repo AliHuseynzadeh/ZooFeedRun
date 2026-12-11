@@ -55,29 +55,35 @@ enum NodeFactory {
         return node
     }
 
-    static func makeSkyGradient(for biome: Biome = .sunnySavanna) -> UIImage {
+    static func makeSkyGradient(for season: Season = .spring) -> UIImage {
         let size = CGSize(width: 8, height: 512)
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { context in
             let palette: [UIColor]
-            switch biome {
-            case .sunnySavanna:
+            switch season {
+            case .spring:
                 palette = [
                     UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 1),
                     UIColor(red: 0.48, green: 0.83, blue: 0.98, alpha: 1),
-                    UIColor(red: 1, green: 0.94, blue: 0.64, alpha: 1)
+                    UIColor(red: 0.83, green: 0.94, blue: 0.84, alpha: 1)
                 ]
-            case .tropicalJungle:
+            case .summer:
                 palette = [
-                    UIColor(red: 0.05, green: 0.39, blue: 0.48, alpha: 1),
-                    UIColor(red: 0.18, green: 0.67, blue: 0.56, alpha: 1),
-                    UIColor(red: 0.74, green: 0.91, blue: 0.64, alpha: 1)
+                    UIColor(red: 0.17, green: 0.58, blue: 0.91, alpha: 1),
+                    UIColor(red: 0.35, green: 0.76, blue: 0.96, alpha: 1),
+                    UIColor(red: 1, green: 0.91, blue: 0.59, alpha: 1)
                 ]
-            case .candyMeadow:
+            case .autumn:
                 palette = [
-                    UIColor(red: 0.55, green: 0.63, blue: 0.95, alpha: 1),
-                    UIColor(red: 0.96, green: 0.69, blue: 0.79, alpha: 1),
-                    UIColor(red: 1, green: 0.92, blue: 0.79, alpha: 1)
+                    UIColor(red: 0.94, green: 0.48, blue: 0.27, alpha: 1),
+                    UIColor(red: 0.98, green: 0.68, blue: 0.38, alpha: 1),
+                    UIColor(red: 1, green: 0.86, blue: 0.65, alpha: 1)
+                ]
+            case .winter:
+                palette = [
+                    UIColor(red: 0.55, green: 0.76, blue: 0.94, alpha: 1),
+                    UIColor(red: 0.78, green: 0.89, blue: 0.98, alpha: 1),
+                    UIColor(red: 0.93, green: 0.97, blue: 1, alpha: 1)
                 ]
             }
             let colors = [
@@ -310,7 +316,12 @@ enum NodeFactory {
         let vestPanel = box(SCNVector3(0.63, 0.92, 0.16), vest, at: SCNVector3(0, 1.08, -0.40))
         vestPanel.name = "vest"
         root.addChildNode(vestPanel)
-        root.addChildNode(sphere(0.35, skin, at: SCNVector3(0, 1.91, 0)))
+        let headNode = SCNNode()
+        headNode.name = "headNode"
+        headNode.position = SCNVector3(0, 1.91, 0)
+        headNode.addChildNode(sphere(0.35, skin))
+        headNode.addChildNode(makeSafariHat())
+        root.addChildNode(headNode)
         root.addChildNode(capsule(0.11, 0.25, skin, at: SCNVector3(0, 1.55, 0)))
 
         let backpack = box(SCNVector3(0.68, 0.78, 0.36), UIColor(red: 0.17, green: 0.46, blue: 0.30, alpha: 1), at: SCNVector3(0, 1.10, 0.48))
@@ -326,35 +337,6 @@ enum NodeFactory {
         neckerchief.position = SCNVector3(0, 1.62, -0.08)
         neckerchief.eulerAngles.x = .pi
         root.addChildNode(neckerchief)
-
-        let hatGreen = UIColor(red: 0.43, green: 0.57, blue: 0.30, alpha: 1)
-        let brim = sphere(0.55, hatGreen, at: SCNVector3(0, 2.28, 0))
-        brim.name = "defaultHat"
-        brim.scale = SCNVector3(1, 0.12, 0.82)
-        root.addChildNode(brim)
-        let brimEdge = SCNNode(geometry: SCNTorus(ringRadius: 0.48, pipeRadius: 0.055))
-        brimEdge.name = "defaultHat"
-        brimEdge.geometry?.materials = [material(UIColor(red: 0.32, green: 0.44, blue: 0.23, alpha: 1))]
-        brimEdge.position = SCNVector3(0, 2.29, 0)
-        root.addChildNode(brimEdge)
-        let crown = sphere(0.34, UIColor(red: 0.51, green: 0.65, blue: 0.36, alpha: 1), at: SCNVector3(0, 2.48, -0.015))
-        crown.name = "defaultHat"
-        crown.scale = SCNVector3(0.88, 0.62, 0.82)
-        root.addChildNode(crown)
-        let hatBand = SCNNode(geometry: SCNCylinder(radius: 0.29, height: 0.075))
-        hatBand.name = "defaultHat"
-        hatBand.geometry?.materials = [material(UIColor(red: 0.25, green: 0.14, blue: 0.08, alpha: 1))]
-        hatBand.position = SCNVector3(0, 2.36, 0)
-        root.addChildNode(hatBand)
-        let buckle = box(SCNVector3(0.13, 0.09, 0.035), UIColor(red: 0.85, green: 0.59, blue: 0.18, alpha: 1), at: SCNVector3(0.18, 2.36, 0.27))
-        buckle.name = "defaultHat"
-        root.addChildNode(buckle)
-        for side in [-1.0, 1.0] {
-            let cord = capsule(0.018, 0.22, UIColor(red: 0.25, green: 0.14, blue: 0.08, alpha: 1), at: SCNVector3(Float(side * 0.36), 2.17, 0.12))
-            cord.name = "defaultHat"
-            cord.eulerAngles.z = Float(side) * -0.26
-            root.addChildNode(cord)
-        }
 
         for side in [-1.0, 1.0] {
             root.addChildNode(sphere(0.11, skin, at: SCNVector3(Float(side * 0.34), 1.9, 0.02)))
@@ -381,6 +363,32 @@ enum NodeFactory {
         return root
     }
 
+    private static func makeSafariHat() -> SCNNode {
+        let root = SCNNode()
+        root.name = "defaultHat"
+        root.position.y = 0.33
+        root.eulerAngles.x = -0.11
+        let leather = UIColor(red: 0.43, green: 0.57, blue: 0.30, alpha: 1)
+        let brim = sphere(0.56, leather)
+        brim.scale = SCNVector3(1, 0.13, 0.82)
+        root.addChildNode(brim)
+        let edge = SCNNode(geometry: SCNTorus(ringRadius: 0.51, pipeRadius: 0.035))
+        edge.geometry?.materials = [material(UIColor(red: 0.32, green: 0.44, blue: 0.23, alpha: 1))]
+        edge.eulerAngles.x = .pi / 2
+        edge.position.y = 0.015
+        root.addChildNode(edge)
+        let crown = sphere(0.35, UIColor(red: 0.51, green: 0.65, blue: 0.36, alpha: 1), at: SCNVector3(0, 0.2, -0.015))
+        crown.scale = SCNVector3(1.05, 0.72, 0.82)
+        root.addChildNode(crown)
+        let band = SCNNode(geometry: SCNCylinder(radius: 0.31, height: 0.065))
+        band.geometry?.materials = [material(UIColor(red: 0.25, green: 0.14, blue: 0.08, alpha: 1))]
+        band.position.y = 0.105
+        root.addChildNode(band)
+        let buckle = box(SCNVector3(0.13, 0.09, 0.035), UIColor(red: 0.85, green: 0.59, blue: 0.18, alpha: 1), at: SCNVector3(0.18, 0.105, 0.29))
+        root.addChildNode(buckle)
+        return root
+    }
+
     static func makeHat(_ hat: ZookeeperHat) -> SCNNode {
         let root = SCNNode()
         root.name = "equippedHat"
@@ -389,16 +397,16 @@ enum NodeFactory {
             break
         case .crown:
             let gold = UIColor(red: 1, green: 0.72, blue: 0.08, alpha: 1)
-            let base = SCNCylinder(radius: 0.37, height: 0.12)
+            let base = SCNCylinder(radius: 0.33, height: 0.1)
             base.firstMaterial = material(gold, roughness: 0.28, emission: UIColor(red: 0.35, green: 0.2, blue: 0.02, alpha: 1))
             let baseNode = SCNNode(geometry: base)
             baseNode.position.y = 0.02
             root.addChildNode(baseNode)
             for index in 0..<5 {
-                let point = SCNCone(topRadius: 0.012, bottomRadius: 0.092, height: 0.32)
+                let point = SCNCone(topRadius: 0.012, bottomRadius: 0.082, height: 0.28)
                 point.firstMaterial = material(gold, roughness: 0.28)
                 let node = SCNNode(geometry: point)
-                node.position = SCNVector3(Float(index - 2) * 0.14, 0.19, 0)
+                node.position = SCNVector3(Float(index - 2) * 0.13, 0.17, 0)
                 root.addChildNode(node)
             }
             for (index, jewelColor) in [UIColor.systemRed, .systemBlue, .systemGreen].enumerated() {
@@ -406,7 +414,7 @@ enum NodeFactory {
             }
         case .chef:
             let white = UIColor(red: 1, green: 0.98, blue: 0.9, alpha: 1)
-            let brim = SCNCylinder(radius: 0.37, height: 0.1)
+            let brim = SCNCylinder(radius: 0.33, height: 0.09)
             brim.firstMaterial = material(white)
             let bandNode = SCNNode(geometry: brim)
             bandNode.position.y = 0.01
@@ -414,35 +422,36 @@ enum NodeFactory {
             for index in 0..<12 {
                 let angle = Float(index) * .pi / 6
                 let pleat = sphere(0.055, UIColor(red: 0.86, green: 0.87, blue: 0.83, alpha: 1))
-                pleat.position = SCNVector3(cos(angle) * 0.35, 0.04, sin(angle) * 0.35)
+                pleat.position = SCNVector3(cos(angle) * 0.31, 0.04, sin(angle) * 0.31)
                 pleat.scale = SCNVector3(0.45, 1.2, 0.45)
                 root.addChildNode(pleat)
             }
             for index in 0..<5 {
                 let puff = sphere(0.18, white)
-                puff.position = SCNVector3(Float(index - 2) * 0.13, 0.19, 0)
+                puff.position = SCNVector3(Float(index - 2) * 0.12, 0.18, 0)
                 root.addChildNode(puff)
             }
         case .space:
-            let helmet = SCNSphere(radius: 0.49)
+            let helmet = SCNSphere(radius: 0.41)
             helmet.firstMaterial = material(
                 UIColor(red: 0.62, green: 0.9, blue: 1, alpha: 0.55),
                 roughness: 0.18,
                 emission: UIColor(red: 0.13, green: 0.48, blue: 0.72, alpha: 0.24)
             )
             let dome = SCNNode(geometry: helmet)
-            dome.scale = SCNVector3(1, 0.85, 0.9)
-            dome.position.y = 0.16
+            dome.scale = SCNVector3(1, 0.94, 0.9)
+            dome.position.y = 0.13
             root.addChildNode(dome)
-            let rim = SCNTorus(ringRadius: 0.43, pipeRadius: 0.055)
+            let rim = SCNTorus(ringRadius: 0.36, pipeRadius: 0.045)
             rim.firstMaterial = material(UIColor(red: 0.93, green: 0.96, blue: 1, alpha: 1), roughness: 0.25)
             let rimNode = SCNNode(geometry: rim)
             rimNode.eulerAngles.x = .pi / 2
-            rimNode.position.y = -0.11
+            rimNode.position.y = -0.12
             root.addChildNode(rimNode)
-            root.addChildNode(sphere(0.075, .systemCyan, at: SCNVector3(0.34, 0.08, -0.23)))
+            root.addChildNode(sphere(0.065, .systemCyan, at: SCNVector3(0.3, 0.08, -0.2)))
         }
-        root.position.y = 2.28
+        root.position.y = 0.33
+        root.eulerAngles.x = -0.11
         return root
     }
 
@@ -462,68 +471,228 @@ enum NodeFactory {
         return root
     }
 
-    static func makeBiomeProps(_ biome: Biome) -> SCNNode {
+    static func makeSeasonProps(_ season: Season) -> SCNNode {
         let root = SCNNode()
-        root.name = "biomeProps"
+        root.name = "seasonProps"
         for side in [-1.0, 1.0] {
             for index in 0..<3 {
                 let z = Float(index) * -8 - 7
                 let x = Float(side) * 7.3
-                switch biome {
-                case .sunnySavanna:
-                    let tree = makeTree()
+                switch season {
+                case .spring:
+                    let tree = makeSpringTree()
                     tree.position = SCNVector3(x, 0, z)
-                    tree.scale = SCNVector3(1.15, 1.2, 1.15)
                     root.addChildNode(tree)
-                    root.addChildNode(makeFlower(index: index + 2))
-                case .tropicalJungle:
-                    let palm = SCNNode()
-                    let trunk = SCNCylinder(radius: 0.2, height: 3.2)
-                    trunk.firstMaterial = material(UIColor(red: 0.44, green: 0.29, blue: 0.13, alpha: 1))
-                    let trunkNode = SCNNode(geometry: trunk)
-                    trunkNode.position.y = 1.55
-                    trunkNode.eulerAngles.z = Float(side) * -0.12
-                    palm.addChildNode(trunkNode)
-                    for leafIndex in 0..<6 {
-                        let leaf = SCNCone(topRadius: 0.02, bottomRadius: 0.18, height: 2.1)
-                        leaf.firstMaterial = material(UIColor(red: 0.1, green: 0.56 + CGFloat(leafIndex % 2) * 0.12, blue: 0.31, alpha: 1))
-                        let leafNode = SCNNode(geometry: leaf)
-                        leafNode.position = SCNVector3(Float(cos(Double(leafIndex) * .pi / 3)) * 0.62, 3.05, Float(sin(Double(leafIndex) * .pi / 3)) * 0.62)
-                        leafNode.eulerAngles.z = Float(cos(Double(leafIndex) * .pi / 3)) * 0.8
-                        palm.addChildNode(leafNode)
+                    for flowerIndex in 0..<3 {
+                        let flower = makeFlower(index: index + flowerIndex)
+                        flower.position = SCNVector3(x - Float(side) * (1.1 + Float(flowerIndex) * 0.5), 0, z - Float(flowerIndex) * 0.7)
+                        root.addChildNode(flower)
                     }
+                case .summer:
+                    let palm = makePalm()
                     palm.position = SCNVector3(x, 0, z)
-                    palm.scale = SCNVector3(1, 1.2, 1)
                     root.addChildNode(palm)
+                    let sunflower = makeSunflower()
+                    sunflower.position = SCNVector3(x - Float(side) * 1.25, 0, z - 1.1)
+                    root.addChildNode(sunflower)
                     if index == 1 {
-                        let butterfly = sphere(0.13, .systemCyan, at: SCNVector3(x - Float(side) * 1.2, 1.8, z))
-                        butterfly.runAction(.repeatForever(.sequence([.moveBy(x: 0.35, y: 0.2, z: 0, duration: 0.5), .moveBy(x: -0.35, y: -0.2, z: 0, duration: 0.5)])))
+                        let butterfly = makeButterfly()
+                        butterfly.position = SCNVector3(x - Float(side) * 1.2, 1.8, z)
+                        butterfly.runAction(.repeatForever(.sequence([
+                            .moveBy(x: 0.35, y: 0.2, z: 0, duration: 0.5),
+                            .moveBy(x: -0.35, y: -0.2, z: 0, duration: 0.5)
+                        ])))
                         root.addChildNode(butterfly)
                     }
-                case .candyMeadow:
-                    let stick = SCNCylinder(radius: 0.09, height: 1.65)
-                    stick.firstMaterial = material(UIColor(red: 0.98, green: 0.9, blue: 0.78, alpha: 1))
-                    let stickNode = SCNNode(geometry: stick)
-                    stickNode.position = SCNVector3(x, 0.8, z)
-                    root.addChildNode(stickNode)
-                    let candy = SCNSphere(radius: 0.62)
-                    candy.firstMaterial = material(
-                        [UIColor.systemPink, UIColor.systemPurple, UIColor.systemYellow][index % 3],
-                        roughness: 0.24,
-                        emission: UIColor(red: 0.24, green: 0.12, blue: 0.18, alpha: 1)
-                    )
-                    let candyNode = SCNNode(geometry: candy)
-                    candyNode.position = SCNVector3(x, 1.85, z)
-                    root.addChildNode(candyNode)
-                    let mushroom = makeMushroom(color: UIColor(red: 1, green: 0.31 + CGFloat(index % 2) * 0.22, blue: 0.49, alpha: 1))
-                    mushroom.position = SCNVector3(x - Float(side) * 1.15, 0, z - 1.8)
-                    root.addChildNode(mushroom)
+                case .autumn:
+                    let tree = makeAutumnTree(index: index)
+                    tree.position = SCNVector3(x, 0, z)
+                    root.addChildNode(tree)
+                    for pumpkinIndex in 0..<2 {
+                        let pumpkin = makePumpkin()
+                        pumpkin.position = SCNVector3(x - Float(side) * (1.1 + Float(pumpkinIndex) * 0.45), 0, z - Float(pumpkinIndex) * 0.7)
+                        root.addChildNode(pumpkin)
+                    }
+                case .winter:
+                    let pine = makeFrostedPine()
+                    pine.position = SCNVector3(x, 0, z)
+                    root.addChildNode(pine)
+                    for snowballIndex in 0..<3 {
+                        let snowball = sphere(0.22 - CGFloat(snowballIndex) * 0.025, UIColor(white: 0.96, alpha: 1), at: SCNVector3(x - Float(side) * (1.0 + Float(snowballIndex) * 0.35), 0.2, z - Float(snowballIndex) * 0.5))
+                        root.addChildNode(snowball)
+                    }
                 }
             }
         }
+        let particles = SCNParticleSystem()
+        particles.birthRate = season == .winter ? 22 : 12
+        particles.particleLifeSpan = 4
+        particles.particleLifeSpanVariation = 1
+        particles.particleSize = season == .winter ? 0.075 : 0.11
+        particles.particleSizeVariation = 0.06
+        particles.particleColor = season.particleColor
+        particles.particleColorVariation = SCNVector4(0.12, 0.12, 0.12, 0)
+        particles.particleImage = makeParticleImage(for: season)
+        particles.particleVelocity = 0.55
+        particles.particleVelocityVariation = 0.45
+        particles.particleAngularVelocity = 1.5
+        particles.particleAngularVelocityVariation = 2
+        particles.acceleration = SCNVector3(0, -0.55, 0)
+        particles.isAffectedByGravity = true
+        particles.emitterShape = SCNBox(width: 18, height: 0.1, length: 28, chamferRadius: 0)
+        particles.spreadingAngle = 14
+        let emitter = SCNNode()
+        emitter.position.y = 6.5
+        emitter.addParticleSystem(particles)
+        root.addChildNode(emitter)
         root.opacity = 0
         root.runAction(.fadeIn(duration: 1.1))
         return root
+    }
+
+    private static func makeSpringTree() -> SCNNode {
+        let root = SCNNode()
+        let trunk = SCNCylinder(radius: 0.17, height: 2.35)
+        trunk.firstMaterial = material(UIColor(red: 0.43, green: 0.27, blue: 0.16, alpha: 1))
+        let trunkNode = SCNNode(geometry: trunk)
+        trunkNode.position.y = 1.1
+        root.addChildNode(trunkNode)
+        let blossomColors: [UIColor] = [
+            UIColor(red: 1, green: 0.63, blue: 0.74, alpha: 1),
+            UIColor(red: 1, green: 0.82, blue: 0.42, alpha: 1),
+            UIColor(red: 1, green: 0.78, blue: 0.84, alpha: 1)
+        ]
+        for index in 0..<9 {
+            let crown = sphere(index.isMultiple(of: 3) ? 0.76 : 0.64, blossomColors[index % blossomColors.count], at: SCNVector3(Float(index % 3 - 1) * 0.62, 2.2 + Float(index / 3) * 0.45, Float((index % 2)) * 0.45))
+            crown.scale = SCNVector3(1.15, 0.78, 0.92)
+            root.addChildNode(crown)
+        }
+        return root
+    }
+
+    private static func makePalm() -> SCNNode {
+        let root = SCNNode()
+        let trunk = SCNCylinder(radius: 0.2, height: 3.2)
+        trunk.firstMaterial = material(UIColor(red: 0.44, green: 0.29, blue: 0.13, alpha: 1))
+        let trunkNode = SCNNode(geometry: trunk)
+        trunkNode.position.y = 1.55
+        root.addChildNode(trunkNode)
+        for index in 0..<7 {
+            let leaf = SCNCone(topRadius: 0.02, bottomRadius: 0.18, height: 2.1)
+            leaf.firstMaterial = material(UIColor(red: 0.08, green: index.isMultiple(of: 2) ? 0.5 : 0.62, blue: 0.26, alpha: 1))
+            let leafNode = SCNNode(geometry: leaf)
+            let angle = Double(index) * .pi / 3.5
+            leafNode.position = SCNVector3(Float(cos(angle)) * 0.62, 3.05, Float(sin(angle)) * 0.62)
+            leafNode.eulerAngles.z = Float(cos(angle)) * 0.8
+            root.addChildNode(leafNode)
+        }
+        return root
+    }
+
+    private static func makeSunflower() -> SCNNode {
+        let root = SCNNode()
+        let stem = SCNCylinder(radius: 0.06, height: 1.55)
+        stem.firstMaterial = material(UIColor(red: 0.16, green: 0.48, blue: 0.19, alpha: 1))
+        let stemNode = SCNNode(geometry: stem)
+        stemNode.position.y = 0.75
+        root.addChildNode(stemNode)
+        for index in 0..<10 {
+            let angle = Float(index) * .pi / 5
+            let petal = sphere(0.14, UIColor(red: 1, green: 0.78, blue: 0.08, alpha: 1), at: SCNVector3(cos(angle) * 0.22, 1.62 + sin(angle) * 0.22, 0))
+            petal.scale = SCNVector3(0.65, 1.3, 0.45)
+            petal.eulerAngles.z = -angle
+            root.addChildNode(petal)
+        }
+        root.addChildNode(sphere(0.19, UIColor(red: 0.36, green: 0.2, blue: 0.08, alpha: 1), at: SCNVector3(0, 1.62, 0.08)))
+        return root
+    }
+
+    private static func makeButterfly() -> SCNNode {
+        let root = SCNNode()
+        root.addChildNode(capsule(0.025, 0.3, UIColor(red: 0.18, green: 0.16, blue: 0.22, alpha: 1), at: SCNVector3(0, 0, 0)))
+        for side in [-1.0, 1.0] {
+            let wing = sphere(0.16, side < 0 ? .systemPink : .systemCyan, at: SCNVector3(Float(side * 0.13), 0.04, 0))
+            wing.scale = SCNVector3(0.9, 0.75, 0.25)
+            root.addChildNode(wing)
+            wing.runAction(.repeatForever(.sequence([
+                .rotateTo(x: 0, y: 0, z: Float(side) * 0.45, duration: 0.18),
+                .rotateTo(x: 0, y: 0, z: Float(side) * -0.45, duration: 0.18)
+            ])))
+        }
+        return root
+    }
+
+    private static func makeAutumnTree(index: Int) -> SCNNode {
+        let root = SCNNode()
+        let trunk = SCNCylinder(radius: 0.16, height: 2.2)
+        trunk.firstMaterial = material(UIColor(red: 0.35, green: 0.22, blue: 0.13, alpha: 1))
+        let trunkNode = SCNNode(geometry: trunk)
+        trunkNode.position.y = 1.05
+        root.addChildNode(trunkNode)
+        let colors = [
+            UIColor(red: 0.83, green: 0.25, blue: 0.12, alpha: 1),
+            UIColor(red: 0.95, green: 0.49, blue: 0.12, alpha: 1),
+            UIColor(red: 0.72, green: 0.36, blue: 0.12, alpha: 1)
+        ]
+        for puff in 0..<7 {
+            let crown = sphere(puff.isMultiple(of: 2) ? 0.78 : 0.62, colors[(puff + index) % colors.count], at: SCNVector3(Float(puff % 3 - 1) * 0.65, 2.05 + Float(puff / 3) * 0.47, Float(puff % 2) * 0.38))
+            crown.scale = SCNVector3(1.1, 0.8, 0.95)
+            root.addChildNode(crown)
+        }
+        return root
+    }
+
+    private static func makePumpkin() -> SCNNode {
+        let root = SCNNode()
+        let body = sphere(0.36, UIColor(red: 1, green: 0.38, blue: 0.08, alpha: 1))
+        body.scale = SCNVector3(1, 0.78, 0.9)
+        root.addChildNode(body)
+        let stem = SCNCylinder(radius: 0.055, height: 0.18)
+        stem.firstMaterial = material(UIColor(red: 0.25, green: 0.39, blue: 0.14, alpha: 1))
+        let stemNode = SCNNode(geometry: stem)
+        stemNode.position.y = 0.31
+        root.addChildNode(stemNode)
+        return root
+    }
+
+    private static func makeFrostedPine() -> SCNNode {
+        let root = SCNNode()
+        let trunk = SCNCylinder(radius: 0.13, height: 2.3)
+        trunk.firstMaterial = material(UIColor(red: 0.34, green: 0.27, blue: 0.22, alpha: 1))
+        let trunkNode = SCNNode(geometry: trunk)
+        trunkNode.position.y = 1.1
+        root.addChildNode(trunkNode)
+        for index in 0..<4 {
+            let height = CGFloat(2.1 - Double(index) * 0.38)
+            let layer = SCNCone(topRadius: 0.02, bottomRadius: 0.83 - CGFloat(index) * 0.13, height: height)
+            layer.firstMaterial = material(UIColor(red: 0.16, green: 0.39, blue: 0.34, alpha: 1))
+            let node = SCNNode(geometry: layer)
+            node.position.y = 1.55 + Float(index) * 0.47
+            root.addChildNode(node)
+            let snow = SCNSphere(radius: CGFloat(0.58 - Double(index) * 0.09))
+            snow.firstMaterial = material(UIColor(red: 0.94, green: 0.98, blue: 1, alpha: 1))
+            let cap = SCNNode(geometry: snow)
+            cap.scale = SCNVector3(1.05, 0.24, 1.05)
+            cap.position.y = node.position.y + Float(height) * 0.28
+            root.addChildNode(cap)
+        }
+        return root
+    }
+
+    private static func makeParticleImage(for season: Season) -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24))
+        return renderer.image { context in
+            let rect = CGRect(x: -8, y: -8, width: 16, height: 16)
+            season.particleColor.setFill()
+            context.cgContext.translateBy(x: 12, y: 12)
+            if season == .winter {
+                context.cgContext.fillEllipse(in: rect)
+            } else {
+                let petal = UIBezierPath(ovalIn: rect)
+                petal.apply(CGAffineTransform(rotationAngle: .pi / 4))
+                petal.fill()
+            }
+        }
     }
 
     static func makeAnimal(_ type: AnimalType) -> SCNNode {
@@ -803,10 +972,12 @@ enum NodeFactory {
             ear.scale = SCNVector3(1.35, 0.5, 0.7)
             ear.eulerAngles.z = Float(side) * -0.28
             root.addChildNode(ear)
-            let horn = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.09, height: 0.29))
-            horn.geometry?.materials = [material(UIColor(red: 0.87, green: 0.82, blue: 0.69, alpha: 1))]
-            horn.position = SCNVector3(Float(side * 0.25), 2.25, 0.34)
-            root.addChildNode(horn)
+            let hornBase = capsule(0.075, 0.23, UIColor(red: 0.87, green: 0.82, blue: 0.69, alpha: 1), at: SCNVector3(Float(side * 0.25), 2.2, 0.34))
+            hornBase.eulerAngles.z = Float(side) * -0.16
+            root.addChildNode(hornBase)
+            let hornTip = capsule(0.045, 0.2, UIColor(red: 0.87, green: 0.82, blue: 0.69, alpha: 1), at: SCNVector3(Float(side * 0.31), 2.36, 0.34))
+            hornTip.eulerAngles.z = Float(side) * 0.55
+            root.addChildNode(hornTip)
         }
         addEyes(to: root, y: 2.0, z: 0.81)
         let muzzle = sphere(0.29, UIColor(red: 0.96, green: 0.63, blue: 0.65, alpha: 1), at: SCNVector3(0, 1.77, 0.83))
@@ -854,6 +1025,9 @@ enum NodeFactory {
         for side in [-1.0, 1.0] {
             root.addChildNode(sphere(0.29, wool, at: SCNVector3(Float(side * 0.28), 1.65, 0.36)))
         }
+        for (x, y, z) in [(-0.2, 1.99, 0.31), (0, 2.06, 0.39), (0.2, 1.99, 0.31)] {
+            root.addChildNode(sphere(0.2, wool, at: SCNVector3(Float(x), Float(y), Float(z))))
+        }
         let face = sphere(0.31, charcoal, at: SCNVector3(0, 1.69, 0.51))
         face.scale = SCNVector3(0.88, 1.18, 0.9)
         root.addChildNode(face)
@@ -866,10 +1040,12 @@ enum NodeFactory {
         addEyes(to: root, y: 1.78, z: 0.77)
         root.addChildNode(sphere(0.085, UIColor(red: 0.94, green: 0.52, blue: 0.57, alpha: 1), at: SCNVector3(0, 1.56, 0.78)))
         for side in [-1.0, 1.0] {
-            let leg = capsule(0.075, 0.72, charcoal, at: SCNVector3(Float(side * 0.38), 0.4, Float(side > 0 ? 0.45 : -0.45)))
-            leg.name = "animalLeg"
-            root.addChildNode(leg)
-            root.addChildNode(box(SCNVector3(0.17, 0.11, 0.2), charcoal, at: SCNVector3(Float(side * 0.38), 0.075, Float(side > 0 ? 0.46 : -0.46))))
+            for z in [-0.43, 0.43] {
+                let leg = capsule(0.075, 0.72, charcoal, at: SCNVector3(Float(side * 0.38), 0.4, Float(z)))
+                leg.name = "animalLeg"
+                root.addChildNode(leg)
+                root.addChildNode(box(SCNVector3(0.17, 0.11, 0.2), charcoal, at: SCNVector3(Float(side * 0.38), 0.075, Float(z + 0.015))))
+            }
         }
     }
 
@@ -925,10 +1101,20 @@ enum NodeFactory {
         root.addChildNode(nose)
         let tail = SCNNode()
         tail.position = SCNVector3(0.14, 0.98, -0.62)
-        for index in 0..<5 {
-            let segment = capsule(0.07 - CGFloat(index) * 0.007, 0.3, index.isMultiple(of: 2) ? orange : cream, at: SCNVector3(0, 0.13, -Float(index) * 0.22))
-            segment.eulerAngles.x = -.pi / 2
-            segment.eulerAngles.z = -0.34
+        let tailPoints = [
+            SCNVector3(0, 0, 0),
+            SCNVector3(0.03, 0.32, -0.2),
+            SCNVector3(-0.01, 0.64, -0.32),
+            SCNVector3(-0.12, 0.92, -0.34),
+            SCNVector3(-0.24, 1.1, -0.23)
+        ]
+        for index in 0..<(tailPoints.count - 1) {
+            let start = tailPoints[index]
+            let end = tailPoints[index + 1]
+            let deltaY = end.y - start.y
+            let deltaZ = end.z - start.z
+            let segment = capsule(0.075 - CGFloat(index) * 0.008, CGFloat(hypot(deltaY, deltaZ) + 0.08), index.isMultiple(of: 2) ? orange : cream, at: SCNVector3((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2))
+            segment.eulerAngles.x = atan2(deltaZ, deltaY)
             tail.addChildNode(segment)
         }
         tail.runAction(.repeatForever(.sequence([.rotateBy(x: 0, y: 0, z: 0.28, duration: 0.48), .rotateBy(x: 0, y: 0, z: -0.56, duration: 0.48), .rotateBy(x: 0, y: 0, z: 0.28, duration: 0.48)])))
@@ -1170,6 +1356,7 @@ enum NodeFactory {
                 let stone = SCNSphere(radius: 0.5)
                 stone.firstMaterial = material(stones[(row + lane + 3) % stones.count], roughness: 0.92)
                 let node = SCNNode(geometry: stone)
+                node.name = "pathStone"
                 node.scale = SCNVector3(0.42, 0.045, 0.28)
                 node.position = SCNVector3(Float(lane) * 2.4 + Float((row % 2) - 1) * 0.25, -0.012, -Float(row) * Float(length) / 7 + Float(length) / 2)
                 root.addChildNode(node)
@@ -1204,22 +1391,6 @@ enum NodeFactory {
                 post.geometry?.materials = [material(UIColor(red: 0.39, green: 0.24, blue: 0.13, alpha: 1))]
                 post.position = SCNVector3(Float(side * 5.0), 0.47, z)
                 root.addChildNode(post)
-                let tree = makeTree()
-                tree.position = SCNVector3(Float(side * (6.2 + Double(index % 2))), 0, z + 5)
-                root.addChildNode(tree)
-            }
-            for index in 0..<9 {
-                let z = -Float(length) / 2 + Float(index) * Float(length) / 8
-                let flower = makeFlower(index: index)
-                flower.position = SCNVector3(Float(side * (4.25 + Double(index % 3) * 0.35)), 0, z)
-                root.addChildNode(flower)
-            }
-            for index in 0..<2 {
-                let mushroom = makeMushroom(color: index == 0
-                    ? UIColor(red: 0.91, green: 0.24, blue: 0.24, alpha: 1)
-                    : UIColor(red: 0.88, green: 0.34, blue: 0.71, alpha: 1))
-                mushroom.position = SCNVector3(Float(side * (7.4 + Double(index))), 0, Float(index * 9 - 8))
-                root.addChildNode(mushroom)
             }
             let hill = SCNSphere(radius: 3.8)
             hill.firstMaterial = material(side < 0
@@ -1294,5 +1465,16 @@ enum NodeFactory {
             root.addChildNode(node)
         }
         return root
+    }
+}
+
+private extension Season {
+    var particleColor: UIColor {
+        switch self {
+        case .spring: UIColor(red: 1, green: 0.62, blue: 0.75, alpha: 0.9)
+        case .summer: UIColor(red: 1, green: 0.84, blue: 0.14, alpha: 0.92)
+        case .autumn: UIColor(red: 0.89, green: 0.32, blue: 0.08, alpha: 0.92)
+        case .winter: UIColor(red: 0.91, green: 0.97, blue: 1, alpha: 0.94)
+        }
     }
 }
