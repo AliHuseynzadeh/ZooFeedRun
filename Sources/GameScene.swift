@@ -119,11 +119,12 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         }
     }
 
-    func startRun(animals: [AnimalType], speedMultiplier: Double, hat: ZookeeperHat) {
+    func startRun(animals: [AnimalType], speedMultiplier: Double, hat: ZookeeperHat, biome: Biome = .sunnySavanna) {
         clearRun()
+        rootNode.isPaused = false
         selectedAnimals = animals
         self.speedMultiplier = Float(speedMultiplier)
-        applyBiome(.sunnySavanna, animated: false)
+        applyBiome(biome, animated: false)
         setHat(hat)
         running = true
         player.isHidden = false
@@ -154,12 +155,14 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     }
 
     func resumeRun() {
+        rootNode.isPaused = false
         running = true
         updateActionSpeed(for: player)
     }
 
     func stopRun() {
         running = false
+        rootNode.isPaused = true
     }
 
     func moveLane(_ direction: Int) {

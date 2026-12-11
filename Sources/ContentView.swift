@@ -1,11 +1,15 @@
 import SceneKit
+import Combine
 import SwiftUI
 import UIKit
 
 struct ContentView: View {
     @ObservedObject var game: GameViewModel
-    @State private var logoBounced = false
     @State private var showCollection = false
+    @State private var showLevels = false
+    @State private var showTeam = false
+    @AppStorage("ZooFeedRun.levelStars") private var savedLevelStars = ""
+    @AppStorage("ZooFeedRun.unlockedLevel") private var unlockedLevel = 1
 
     var body: some View {
         GeometryReader { geometry in
@@ -22,9 +26,15 @@ struct ContentView: View {
                     )
 
                 if game.gameState == .menu {
-                    menuOverlay
+                    MainMenuView(
+                        game: game,
+                        unlockedLevel: unlockedLevel,
+                        onShowLevels: { showLevels = true },
+                        onShowTeam: { showTeam = true },
+                        onShowCollection: { showCollection = true }
+                    )
                 } else if game.gameState == .paused {
-                    overlayCard(title: "SAFARI PAUSED", subtitle: "Take a breather, ranger.", reason: nil, button: "RESUME SAFARI", action: game.resume)
+                    pauseOverlay
                 } else if case .gameOver(let reason) = game.gameState {
                     postcardOverlay(reason: reason)
                 } else if game.gameState == .playing {
@@ -39,88 +49,25 @@ struct ContentView: View {
             .background(Color(red: 0.16, green: 0.26, blue: 0.2))
         }
         .statusBarHidden()
+        .onReceive(game.$gameState.dropFirst()) { state in
+            if case .gameOver = state {
+                recordLevelProgress()
+            }
+        }
         .sheet(isPresented: $showCollection) {
             collectionSheet
         }
-    }
-
-    private var menuOverlay: some View {
-        VStack(spacing: 12) {
-            Spacer(minLength: 4)
-            VStack(spacing: 4) {
-                Text("🦁  ZOO FEED RUN  🦒")
-                    .font(.system(size: 27, weight: .black, design: .rounded))
-                    .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
-                Text("Choose your zoo friends!")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+        .sheet(isPresented: $showLevels) {
+            LevelMapView(
+                unlockedLevel: unlockedLevel,
+                starRatings: levelStarRatings
+            ) { level in
+                game.start(level: level.number)
             }
-            .scaleEffect(logoBounced ? 1.025 : 1)
-            .animation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true), value: logoBounced)
-
-            HStack {
-                statPill("Selected: \(game.selectedAnimals.count) / 4", icon: "pawprint.fill", tint: Color(red: 0.52, green: 1, blue: 0.66))
-                Spacer()
-                Button { showCollection = true } label: {
-                    statPill("ZOOSTARS \(game.zooStars)", icon: "star.circle.fill", tint: .yellow)
-                }
-                .buttonStyle(BouncyButtonStyle())
-                statPill("BEST \(game.highScore)", icon: "trophy.fill", tint: .yellow)
-            }
-            .padding(.horizontal, 4)
-
-            Button { showCollection = true } label: {
-                HStack(spacing: 8) {
-                    Text(game.equippedHat.emoji).font(.system(size: 20))
-                    Text("HATS & STICKER BOOK").font(.system(size: 11, weight: .black, design: .rounded))
-                    Image(systemName: "book.closed.fill")
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 17)
-                .padding(.vertical, 9)
-                .background(.black.opacity(0.34), in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.55), lineWidth: 1.5))
-            }
-            .buttonStyle(BouncyButtonStyle())
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 9) {
-                ForEach(AnimalType.allCases, id: \.self) { animal in
-                    animalCard(animal)
-                }
-            }
-            .padding(.horizontal, 4)
-
-            if let message = game.lastBannerMessage {
-                Text(message)
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-
-            Button(action: game.start) {
-                HStack(spacing: 9) {
-                    Text("PLAY!")
-                    Image(systemName: "arrow.right")
-                }
-                .font(.system(size: 23, weight: .black, design: .rounded))
-                .tracking(1)
-                .foregroundStyle(Color(red: 0.28, green: 0.2, blue: 0.08))
-                .frame(maxWidth: 280).padding(.vertical, 14)
-                .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.34), Color(red: 1, green: 0.66, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 3))
-                .shadow(color: .black.opacity(0.3), radius: 0, y: 6)
-            }
-            .buttonStyle(BouncyButtonStyle())
-            Text("Swipe to change lanes · Tap a treat to feed!")
-                .font(.system(size: 10, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white.opacity(0.84))
-            Spacer(minLength: 8)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .onAppear { logoBounced = true }
+        .sheet(isPresented: $showTeam) {
+            animalTeamSheet
+        }
     }
 
     private func animalCard(_ animal: AnimalType) -> some View {
@@ -133,23 +80,30 @@ struct ContentView: View {
             }
         } label: {
             HStack(spacing: 8) {
-                Text(animal.emoji).font(.system(size: 31))
+                Text(animal.emoji).font(.system(size: 36))
+                    .frame(width: 36, height: 40)
                     .scaleEffect(isSelected ? 1.08 : 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(animal.title)
-                        .font(.system(size: 14, weight: .black, design: .rounded))
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 3) {
-                        Image(uiImage: NodeFactory.foodIconImage(animal.food))
-                            .resizable().scaledToFit().frame(width: 20, height: 20)
-                        Text(animal.food.title)
-                            .font(.system(size: 9, weight: .heavy, design: .rounded))
+                        Text("\(animal.food.symbol) \(animal.food.title)")
+                            .font(.system(size: 10, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white.opacity(0.9))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 21, weight: .black))
+                    .font(.system(size: 24, weight: .black))
+                    .frame(width: 24, height: 24)
                     .foregroundStyle(isSelected ? Color(red: 0.45, green: 1, blue: 0.62) : .white.opacity(0.5))
             }
             .padding(.horizontal, 10)
@@ -157,8 +111,10 @@ struct ContentView: View {
             .background(isSelected ? tint.opacity(0.72) : .black.opacity(0.33), in: RoundedRectangle(cornerRadius: 17))
             .overlay(RoundedRectangle(cornerRadius: 17).stroke(isSelected ? .white : tint.opacity(0.7), lineWidth: isSelected ? 3 : 1.5))
             .shadow(color: isSelected ? tint.opacity(0.5) : .clear, radius: 8)
+            .contentShape(RoundedRectangle(cornerRadius: 17))
         }
         .buttonStyle(BouncyButtonStyle())
+        .contentShape(Rectangle())
         .accessibilityLabel("\(animal.title), favorite treat: \(animal.food.title), \(isSelected ? "selected" : "not selected")")
         .accessibilityHint("Select between one and four animals.")
     }
@@ -178,6 +134,7 @@ struct ContentView: View {
                         .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
                 }
                 .buttonStyle(BouncyButtonStyle())
+                .contentShape(Capsule())
                 .accessibilityLabel("Speed \(Int(game.speedMultiplier)) times. Tap to change speed.")
                 HStack(spacing: 3) {
                     ForEach(0..<3, id: \.self) { index in
@@ -192,6 +149,8 @@ struct ContentView: View {
                         .shadow(color: .black.opacity(0.18), radius: 4, y: 3)
                 }
                 .buttonStyle(.plain)
+                .contentShape(Circle())
+                .accessibilityLabel("Pause")
             }
             .padding(.horizontal, 14).padding(.top, 10)
 
@@ -248,6 +207,12 @@ struct ContentView: View {
                 .tracking(1.3)
                 .foregroundStyle(.white.opacity(0.78))
                 .padding(.top, 4)
+            if let currentLevel = game.currentLevel, let level = ZooLevel.level(currentLevel) {
+                Text("LEVEL \(currentLevel) · FED \(game.animalsFed)/\(level.feedingGoal)")
+                    .font(.system(size: 10, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.top, 3)
+            }
 
             if let message = game.lastBannerMessage {
                 Text(message).font(.caption.weight(.bold)).lineLimit(1)
@@ -281,6 +246,7 @@ struct ContentView: View {
                         .shadow(color: .black.opacity(0.22), radius: 0, y: 4)
                     }
                     .buttonStyle(BouncyButtonStyle())
+                    .contentShape(RoundedRectangle(cornerRadius: 18))
                     .accessibilityLabel("Throw \(food.title), key \(FoodType.allCases.firstIndex(of: food)! + 1)")
                 }
             }
@@ -291,14 +257,58 @@ struct ContentView: View {
         .animation(.spring(response: 0.35), value: game.lastBannerMessage)
     }
 
+    private var pauseOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.58)
+            VStack(spacing: 12) {
+                Text("SAFARI PAUSED")
+                    .font(.system(size: 26, weight: .black, design: .rounded))
+                Text("Take a breather, ranger.")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.82))
+                pauseMenuButton("RESUME", icon: "play.fill", action: game.resume)
+                pauseMenuButton("RESTART", icon: "arrow.counterclockwise", action: game.restart)
+                pauseMenuButton("LEVEL SELECT", icon: "map.fill") {
+                    game.returnToSelection()
+                    showLevels = true
+                }
+                pauseMenuButton("MAIN MENU", icon: "house.fill", action: game.returnToSelection)
+            }
+            .padding(22)
+            .frame(maxWidth: 340)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28))
+            .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.55), lineWidth: 2))
+            .shadow(color: .black.opacity(0.3), radius: 16, y: 10)
+            .padding(24)
+        }
+    }
+
+    private func pauseMenuButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: icon)
+                Text(title)
+            }
+            .font(.system(size: 15, weight: .black, design: .rounded))
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .foregroundStyle(Color(red: 0.16, green: 0.22, blue: 0.13))
+            .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.36), Color(red: 1, green: 0.67, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(BouncyButtonStyle())
+        .contentShape(Capsule())
+    }
+
     private func laneButton(_ symbol: String, direction: Int) -> some View {
         Button { game.moveLane(direction) } label: {
             Image(systemName: symbol).font(.title2.weight(.black))
                 .frame(width: 52, height: 52)
                 .background(.black.opacity(0.38), in: Circle())
                 .overlay(Circle().stroke(.white.opacity(0.4), lineWidth: 1))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .contentShape(Circle())
         .accessibilityLabel(direction < 0 ? "Move left" : "Move right")
     }
 
@@ -309,54 +319,6 @@ struct ContentView: View {
         case .apple: Color(red: 0.18, green: 0.53, blue: 0.28)
         case .leaves: Color(red: 0.08, green: 0.49, blue: 0.42)
         case .carrot: Color(red: 0.96, green: 0.39, blue: 0.10)
-        }
-    }
-
-    private func overlayCard(title: String, subtitle: String, reason: String?, button: String, action: @escaping () -> Void) -> some View {
-        ZStack {
-            Color.black.opacity(0.42)
-            VStack(spacing: 14) {
-                Text(title).font(.system(size: 27, weight: .black, design: .rounded)).tracking(1)
-                Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.8))
-                if let reason {
-                    Text(reason).font(.caption.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(Color(red: 1, green: 0.67, blue: 0.57))
-                    Text(String(repeating: "⭐", count: min(3, max(1, game.score / 500 + 1))))
-                        .font(.system(size: 29))
-                        .shadow(color: .yellow.opacity(0.8), radius: 9)
-                    Text("STARS EARNED").font(.system(size: 10, weight: .black, design: .rounded)).tracking(1.2).foregroundStyle(.white.opacity(0.75))
-                    HStack(spacing: 24) {
-                        stat("SCORE", "\(game.score)")
-                        stat("BEST", "\(game.highScore)")
-                        stat("FED", "\(game.animalsFed)")
-                    }
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 18)
-                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 18))
-                }
-                Button(action: action) {
-                    Text(button).font(.system(size: 17, weight: .black, design: .rounded)).tracking(1)
-                        .frame(maxWidth: .infinity).padding(.vertical, 15)
-                        .foregroundStyle(Color(red: 0.16, green: 0.22, blue: 0.13))
-                        .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.36), Color(red: 1, green: 0.67, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
-                        .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 2))
-                        .shadow(color: .black.opacity(0.26), radius: 0, y: 5)
-                }
-                .buttonStyle(BouncyButtonStyle())
-                .padding(.top, 5)
-                if game.gameState == .paused {
-                    Button("CHOOSE ANIMALS") {
-                        game.returnToSelection()
-                    }
-                    .font(.system(size: 12, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.top, 2)
-                }
-            }
-            .padding(26).frame(maxWidth: 350)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28))
-            .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.55), lineWidth: 2))
-            .shadow(color: .black.opacity(0.26), radius: 16, y: 10)
-            .padding(24)
         }
     }
 
@@ -395,7 +357,7 @@ struct ContentView: View {
                         .tint(.orange)
                 }
                 HStack(spacing: 10) {
-                    Button(action: game.start) {
+                    Button(action: game.restart) {
                         Text("PLAY AGAIN!")
                             .font(.system(size: 14, weight: .black, design: .rounded))
                             .frame(maxWidth: .infinity)
@@ -404,6 +366,7 @@ struct ContentView: View {
                             .background(LinearGradient(colors: [.pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
                     }
                     .buttonStyle(BouncyButtonStyle())
+                    .contentShape(Capsule())
                     Button(action: game.returnToSelection) {
                         Text("CHANGE ANIMALS")
                             .font(.system(size: 11, weight: .black, design: .rounded))
@@ -413,6 +376,7 @@ struct ContentView: View {
                             .background(.white, in: Capsule())
                     }
                     .buttonStyle(BouncyButtonStyle())
+                    .contentShape(Capsule())
                 }
             }
             .padding(22)
@@ -435,17 +399,99 @@ struct ContentView: View {
         return min(1, Double(game.zooStars) / Double(max(1, nextHat.cost)))
     }
 
+    private var levelStarRatings: [Int] {
+        let saved = savedLevelStars.split(separator: ",").compactMap { Int($0) }
+        return Array((saved + Array(repeating: 0, count: ZooLevel.all.count)).prefix(ZooLevel.all.count))
+    }
+
+    private func recordLevelProgress() {
+        guard let number = game.currentLevel,
+              let level = ZooLevel.level(number),
+              levelStarRatings.indices.contains(number - 1) else { return }
+        let fed = game.animalsFed
+        let earnedStars: Int
+        if fed >= level.feedingGoal {
+            earnedStars = 3
+        } else if fed >= (level.feedingGoal * 7 + 9) / 10 {
+            earnedStars = 2
+        } else if fed >= (level.feedingGoal * 4 + 9) / 10 {
+            earnedStars = 1
+        } else {
+            earnedStars = 0
+        }
+        var ratings = levelStarRatings
+        ratings[number - 1] = max(ratings[number - 1], earnedStars)
+        savedLevelStars = ratings.map { String($0) }.joined(separator: ",")
+        if earnedStars > 0 {
+            unlockedLevel = max(unlockedLevel, min(ZooLevel.all.count, number + 1))
+        }
+    }
+
+    private var animalTeamSheet: some View {
+        NavigationStack {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Choose one to four friends for your run.")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 10)], spacing: 10) {
+                        ForEach(AnimalType.allCases, id: \.self) { animal in
+                            animalCard(animal)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button {
+                    showTeam = false
+                    game.start()
+                } label: {
+                    Text("CONFIRM & PLAY")
+                        .font(.system(size: 17, weight: .black, design: .rounded))
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .foregroundStyle(Color(red: 0.16, green: 0.22, blue: 0.13))
+                        .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.36), Color(red: 1, green: 0.67, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(BouncyButtonStyle())
+                .contentShape(Capsule())
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+                .background(.ultraThinMaterial)
+            }
+            .navigationTitle("Animal Team")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { showTeam = false }
+                        .fontWeight(.bold)
+                        .contentShape(Capsule())
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
     private var collectionSheet: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        Image(systemName: "star.fill").foregroundStyle(.yellow)
+                        Image(systemName: "star.fill").foregroundStyle(Color(red: 0.66, green: 0.43, blue: 0.06))
                         Text("\(game.zooStars) Zoo Stars")
                             .font(.system(size: 22, weight: .black, design: .rounded))
+                            .foregroundStyle(Color(red: 0.118, green: 0.161, blue: 0.231))
                         Spacer()
                         Text(game.equippedHat.emoji).font(.largeTitle)
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color(red: 1, green: 0.953, blue: 0.78), in: Capsule())
+                    .overlay(Capsule().stroke(Color(red: 0.82, green: 0.58, blue: 0.1), lineWidth: 2))
+                    .accessibilityElement(children: .combine)
                     Text("Zookeeper hats")
                         .font(.headline.weight(.black))
                     ForEach(ZookeeperHat.allCases) { hat in
@@ -464,8 +510,10 @@ struct ContentView: View {
                             }
                             .padding(13)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                            .contentShape(RoundedRectangle(cornerRadius: 18))
                         }
                         .buttonStyle(.plain)
+                        .contentShape(Rectangle())
                     }
                     Text("Zoo sticker book")
                         .font(.headline.weight(.black))
@@ -495,6 +543,7 @@ struct ContentView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { showCollection = false }
                         .fontWeight(.bold)
+                        .contentShape(Capsule())
                 }
             }
         }
@@ -508,17 +557,14 @@ struct ContentView: View {
         }
     }
 
-    private func stat(_ label: String, _ value: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value).font(.system(size: 21, weight: .black, design: .rounded))
-            Text(label).font(.system(size: 9, weight: .heavy, design: .rounded)).tracking(1).foregroundStyle(.white.opacity(0.72))
-        }
-    }
-
     private func statPill(_ title: String, icon: String, tint: Color) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon).foregroundStyle(tint)
-            Text(title).foregroundStyle(.white)
+            Text(title)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 10, weight: .black, design: .rounded))
         .padding(.horizontal, 10)
@@ -526,6 +572,229 @@ struct ContentView: View {
         .background(.black.opacity(0.4), in: Capsule())
         .overlay(Capsule().stroke(tint.opacity(0.9), lineWidth: 2))
         .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
+    }
+}
+
+private struct MainMenuView: View {
+    @ObservedObject var game: GameViewModel
+    let unlockedLevel: Int
+    let onShowLevels: () -> Void
+    let onShowTeam: () -> Void
+    let onShowCollection: () -> Void
+    @State private var logoBounced = false
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 14) {
+                VStack(spacing: 4) {
+                    Text("🦁  ZooFeedRunner  🦒")
+                        .font(.system(size: 27, weight: .black, design: .rounded))
+                        .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
+                    Text("A happy little run through the zoo!")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.9))
+                }
+                .scaleEffect(logoBounced ? 1.025 : 1)
+                .animation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true), value: logoBounced)
+
+                HStack(spacing: 8) {
+                    statPill("Selected \(game.selectedAnimals.count)/4", icon: "pawprint.fill", tint: Color(red: 0.52, green: 1, blue: 0.66))
+                    statPill("Zoo Stars \(game.zooStars)", icon: "star.circle.fill", tint: .yellow)
+                    statPill("Best \(game.highScore)", icon: "trophy.fill", tint: .yellow)
+                }
+                HStack(spacing: 8) {
+                    statPill("Unlocked \(unlockedLevel)/12", icon: "map.fill", tint: .cyan)
+                    statPill("Hat \(game.equippedHat.emoji)", icon: "hat.widebrim.fill", tint: .orange)
+                }
+
+                VStack(spacing: 10) {
+                    navigationCard(
+                        title: "ANIMAL TEAM",
+                        subtitle: "Choose up to 4 zoo friends · \(game.selectedAnimals.count)/4 selected",
+                        icon: "pawprint.fill",
+                        tint: Color(red: 0.22, green: 0.58, blue: 0.42),
+                        action: onShowTeam
+                    )
+                    navigationCard(
+                        title: "HATS & STICKER BOOK",
+                        subtitle: "Dress your zookeeper and collect animal stickers",
+                        icon: "book.closed.fill",
+                        tint: Color(red: 0.55, green: 0.36, blue: 0.72),
+                        action: onShowCollection
+                    )
+                }
+
+                Text("Swipe to change lanes · Tap a treat to feed!")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.84))
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 14)
+            .padding(.bottom, 12)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 12) {
+                actionButton("PLAY LEVELS", icon: "map.fill", action: onShowLevels)
+                actionButton("ENDLESS RUN", icon: "arrow.right", action: game.start)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .background(.ultraThinMaterial)
+        }
+        .background(.black.opacity(0.16))
+        .onAppear { logoBounced = true }
+    }
+
+    private func navigationCard(title: String, subtitle: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 21, weight: .black))
+                    .frame(width: 42, height: 42)
+                    .background(tint.opacity(0.8), in: RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .black, design: .rounded))
+                    Text(subtitle)
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .black))
+            }
+            .foregroundStyle(.white)
+            .padding(12)
+            .background(.black.opacity(0.38), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(tint.opacity(0.85), lineWidth: 1.5))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(BouncyButtonStyle())
+        .contentShape(Rectangle())
+    }
+
+    private func actionButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                Text(title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .font(.system(size: 14, weight: .black, design: .rounded))
+            .foregroundStyle(Color(red: 0.28, green: 0.2, blue: 0.08))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(LinearGradient(colors: [Color(red: 1, green: 0.91, blue: 0.34), Color(red: 1, green: 0.66, blue: 0.13)], startPoint: .top, endPoint: .bottom), in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 2))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(BouncyButtonStyle())
+        .contentShape(Capsule())
+    }
+
+    private func statPill(_ title: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).foregroundStyle(tint)
+            Text(title)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .font(.system(size: 10, weight: .black, design: .rounded))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.black.opacity(0.4), in: Capsule())
+        .overlay(Capsule().stroke(tint.opacity(0.9), lineWidth: 2))
+        .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
+    }
+}
+
+private struct LevelMapView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let unlockedLevel: Int
+    let starRatings: [Int]
+    let onSelect: (ZooLevel) -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 12) {
+                    Text("Feed each goal to earn up to three stars and unlock the next level.")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(ZooLevel.all) { level in
+                        levelRow(level)
+                    }
+                }
+                .padding(16)
+            }
+            .background(LinearGradient(colors: [Color(red: 0.88, green: 0.96, blue: 1), Color(red: 1, green: 0.92, blue: 0.83)], startPoint: .top, endPoint: .bottom))
+            .navigationTitle("Level Map")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .fontWeight(.bold)
+                        .contentShape(Capsule())
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func levelRow(_ level: ZooLevel) -> some View {
+        let isUnlocked = level.number <= unlockedLevel
+        let rating = starRatings.indices.contains(level.number - 1) ? starRatings[level.number - 1] : 0
+        return Button {
+            onSelect(level)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Text(String(format: "%02d", level.number))
+                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .frame(width: 42, height: 42)
+                    .background(isUnlocked ? Color.green.opacity(0.18) : Color.gray.opacity(0.16), in: RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(level.title)
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(red: 0.12, green: 0.16, blue: 0.22))
+                    Text("\(level.biome.title.uppercased()) · FEED \(level.feedingGoal)")
+                        .font(.system(size: 9, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 1) {
+                    ForEach(1...3, id: \.self) { star in
+                        Image(systemName: star <= rating ? "star.fill" : "star")
+                            .font(.system(size: 11, weight: .black))
+                            .foregroundStyle(star <= rating ? Color.orange : Color.gray.opacity(0.45))
+                    }
+                }
+                if !isUnlocked {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(isUnlocked ? Color.green.opacity(0.4) : Color.gray.opacity(0.25), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        .disabled(!isUnlocked)
+        .accessibilityLabel("\(level.title), \(level.biome.title), feed \(level.feedingGoal), \(rating) stars\(isUnlocked ? "" : ", locked")")
     }
 }
 

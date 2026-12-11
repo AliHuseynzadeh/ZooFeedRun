@@ -12,6 +12,7 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var animalsFed = 0
     @Published private(set) var treatsThrown = 0
     @Published private(set) var selectedAnimals = AnimalType.defaultSelection
+    @Published private(set) var currentLevel: Int?
     @Published private(set) var speedMultiplier = 1.0
     @Published private(set) var happyZooStars = 0
     @Published private(set) var stickerProgress = 0
@@ -55,7 +56,28 @@ final class GameViewModel: ObservableObject {
     }
 
     func start() {
+        beginRun(level: nil)
+    }
+
+    func start(level number: Int) {
+        guard ZooLevel.level(number) != nil else {
+            showBanner("That level is not available yet.")
+            return
+        }
+        beginRun(level: number)
+    }
+
+    func restart() {
+        if let currentLevel {
+            start(level: currentLevel)
+        } else {
+            start()
+        }
+    }
+
+    private func beginRun(level number: Int?) {
         guard !selectedAnimals.isEmpty else { return }
+        currentLevel = number
         score = 0
         combo = 0
         lives = 3
@@ -67,7 +89,8 @@ final class GameViewModel: ObservableObject {
         fedAnimalTypes = []
         feverProgress = 0
         isFeverActive = false
-        currentBiome = .sunnySavanna
+        let startingBiome = number.flatMap(ZooLevel.level)?.biome ?? .sunnySavanna
+        currentBiome = startingBiome
         didRecordRun = false
         encouragement = "Let's feed some friends!"
         lastBannerMessage = nil
@@ -75,7 +98,8 @@ final class GameViewModel: ObservableObject {
         scene.startRun(
             animals: AnimalType.allCases.filter { selectedAnimals.contains($0) },
             speedMultiplier: speedMultiplier,
-            hat: equippedHat
+            hat: equippedHat,
+            biome: startingBiome
         )
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
@@ -110,6 +134,7 @@ final class GameViewModel: ObservableObject {
     func returnToSelection() {
         scene.stopRun()
         recordRun()
+        currentLevel = nil
         gameState = .menu
     }
 
@@ -196,6 +221,13 @@ final class GameViewModel: ObservableObject {
             }
             encouragement = animalsFed.isMultiple(of: 10) ? "SUPER FEEDER!" : animalsFed.isMultiple(of: 3) ? "GREAT JOB!" : "YUM!"
             showBanner("\(encouragement) \(animal.title) is happy! +\(starReward) ⭐")
+            if let currentLevel,
+               let level = ZooLevel.level(currentLevel),
+               animalsFed >= level.feedingGoal {
+                gameState = .gameOver(reason: "\(level.title) complete! You fed \(level.feedingGoal) zoo friends.")
+                scene.stopRun()
+                recordRun()
+            }
             if !isFeverActive {
                 feverProgress = min(1, feverProgress + 0.2)
                 if feverProgress >= 1 {

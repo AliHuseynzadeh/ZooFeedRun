@@ -97,6 +97,27 @@ enum Biome: Int, CaseIterable, Equatable, Sendable {
     var welcomeMessage: String { "WELCOME TO \(title.uppercased())!" }
 }
 
+struct ZooLevel: Identifiable, Equatable, Sendable {
+    let number: Int
+    let biome: Biome
+    let feedingGoal: Int
+
+    var id: Int { number }
+    var title: String { "Level \(number)" }
+
+    static let all: [ZooLevel] = (1...12).map { number in
+        ZooLevel(
+            number: number,
+            biome: Biome.allCases[(number - 1) / 4],
+            feedingGoal: number + 4
+        )
+    }
+
+    static func level(_ number: Int) -> ZooLevel? {
+        all.first { $0.number == number }
+    }
+}
+
 enum ZookeeperHat: String, CaseIterable, Identifiable, Sendable {
     case safari
     case crown

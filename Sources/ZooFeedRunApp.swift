@@ -7,7 +7,6 @@ struct ZooFeedRunApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(game: game)
-                .preferredColorScheme(.dark)
         }
     }
 }
