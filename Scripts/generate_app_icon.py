@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Draw the ZooFeedRunner_v1 icon with the Python standard library."""
+"""Draw the ZooFeedRunner_v2 App Store icon with the Python standard library."""
 
 import math
+import platform
+import subprocess
 import struct
 import zlib
 from pathlib import Path
@@ -94,72 +96,111 @@ def face(cx, cy, radius, kind):
     line(cx, cy + radius * 0.37, cx + radius * 0.13, cy + radius * 0.43, dark, 6)
 
 
+def star(cx, cy, radius, color):
+    points = []
+    for index in range(10):
+        angle = -math.pi / 2 + index * math.pi / 5
+        scale = radius if index % 2 == 0 else radius * 0.38
+        points.append((cx + math.cos(angle) * scale, cy + math.sin(angle) * scale))
+    polygon(points, color)
+
+
 def draw_icon(path):
-    stops = [(0.0, (42, 174, 237)), (0.50, (255, 203, 54)), (1.0, (73, 200, 101))]
+    if platform.system() == "Darwin":
+        subprocess.run(["swift", "Scripts/generate_app_icon.swift", str(path)], check=True)
+        return
+
+    # Radial royal-blue-to-turquoise backdrop with a softly lit center.
+    center_x, center_y = 500, 460
     for y in range(SIZE):
-        t = y / (SIZE - 1)
-        for (start, a), (end, b) in zip(stops, stops[1:]):
-            if start <= t <= end:
-                amount = (t - start) / (end - start)
-                color = tuple(int(left * (1 - amount) + right * amount) for left, right in zip(a, b))
-                break
         for x in range(SIZE):
+            radius = min(1, math.hypot((x - center_x) / 760, (y - center_y) / 760))
+            blend = radius ** 0.8
+            glow = max(0, 1 - math.hypot((x - 340) / 680, (y - 300) / 680))
+            inner = (29, 78, 216)
+            outer = (6, 182, 212)
+            color = tuple(int((a * (1 - blend) + b * blend) * (0.86 + glow * 0.14)) for a, b in zip(inner, outer))
             pixel(x, y, color)
 
+    # Sunburst rays are deliberately subtle so the face remains legible at small sizes.
     for ray in range(24):
         angle = ray * math.tau / 24
-        line(512, 495, 512 + math.cos(angle) * 710, 495 + math.sin(angle) * 710,
-             (255, 255, 255), 21, alpha=0.075)
+        line(512, 500, 512 + math.cos(angle) * 760, 500 + math.sin(angle) * 760,
+             (255, 210, 77), 25, alpha=0.09)
 
-    # Soft meadow, sun and distant hills.
-    ellipse(512, 215, 160, 160, (255, 249, 203))
-    ellipse(512, 215, 120, 120, (255, 255, 233))
-    ellipse(240, 846, 410, 218, (102, 205, 105))
-    ellipse(790, 850, 430, 225, (44, 168, 88))
+    # Golden rounded rim and glossy highlight.
+    ellipse(512, 512, 484, 484, (255, 207, 79), alpha=0.92)
+    ellipse(512, 512, 466, 466, (20, 112, 206))
+    ellipse(512, 512, 451, 451, (56, 203, 218), alpha=0.14)
+    line(230, 171, 408, 92, (255, 255, 255), 12, alpha=0.52)
+    line(415, 89, 515, 73, (255, 255, 255), 7, alpha=0.35)
 
-    # Four small, friendly animal portraits frame the zookeeper.
-    face(239, 297, 112, "lion")
-    face(785, 297, 112, "giraffe")
-    face(235, 755, 112, "monkey")
-    face(789, 755, 112, "zebra")
+    # A large, plush golden-orange mane frames the close-up cub.
+    cx, cy = 505, 520
+    ellipse(cx + 8, cy + 14, 363, 378, (166, 68, 23), alpha=0.44)
+    ellipse(cx, cy, 358, 365, (249, 115, 22))
+    ellipse(cx - 18, cy - 25, 319, 329, (250, 204, 21))
+    ellipse(cx, cy + 6, 285, 299, (247, 126, 32))
+    for index in range(18):
+        angle = index * math.tau / 18
+        x = cx + math.cos(angle) * 302
+        y = cy + math.sin(angle) * 310
+        ellipse(x, y, 72, 75, (250, 151, 35))
+        ellipse(x - 9, y - 10, 40, 43, (255, 196, 64), alpha=0.62)
 
-    # Zookeeper's shirt and arms, followed by a round, smiling face.
-    polygon([(350, 1024), (388, 724), (457, 667), (567, 667), (640, 724), (676, 1024)],
-            (17, 137, 166))
-    polygon([(422, 715), (512, 764), (600, 715), (630, 1024), (393, 1024)],
-            (242, 110, 34))
-    line(400, 772, 332, 870, (17, 137, 166), 52)
-    line(622, 770, 690, 846, (17, 137, 166), 52)
-    ellipse(512, 497, 148, 160, (186, 110, 68))
-    ellipse(512, 481, 132, 143, (244, 190, 143))
+    # Rounded ears and soft cream-colored face.
     for side in (-1, 1):
-        ellipse(512 + side * 111, 492, 28, 37, (225, 151, 105))
-        ellipse(512 + side * 53, 482, 28, 35, (255, 255, 255))
-        ellipse(512 + side * 53, 487, 13, 21, (52, 48, 47))
-        ellipse(512 + side * 59, 477, 7, 8, (255, 255, 255))
-    ellipse(512, 538, 18, 13, (131, 72, 50))
-    line(512, 545, 512, 570, (118, 63, 48), 7)
-    line(512, 570, 486, 582, (118, 63, 48), 6)
-    line(512, 570, 538, 582, (118, 63, 48), 6)
+        ellipse(cx + side * 277, cy - 168, 92, 102, (231, 100, 26))
+        ellipse(cx + side * 277, cy - 168, 56, 63, (255, 183, 142))
+        ellipse(cx + side * 280, cy - 180, 22, 28, (255, 222, 191))
+    ellipse(cx, cy + 9, 267, 292, (255, 221, 154))
+    ellipse(cx - 28, cy - 84, 187, 142, (255, 233, 183), alpha=0.68)
+    ellipse(cx - 110, cy + 118, 85, 50, (255, 150, 153), alpha=0.57)
+    ellipse(cx + 110, cy + 118, 85, 50, (255, 150, 153), alpha=0.57)
 
-    # Safari hat and band.
-    ellipse(512, 363, 211, 37, (91, 124, 54))
-    ellipse(512, 345, 144, 55, (112, 149, 65))
-    polygon([(392, 348), (420, 239), (606, 239), (634, 348)], (112, 149, 65))
-    line(410, 325, 614, 325, (229, 151, 43), 20)
-    ellipse(422, 310, 18, 12, (255, 221, 130))
+    # Huge, excited eyes with layered irises and bright catchlights.
+    for side in (-1, 1):
+        eye_x, eye_y = cx + side * 106, cy - 28
+        ellipse(eye_x, eye_y + 7, 76, 91, (196, 117, 50))
+        ellipse(eye_x, eye_y, 69, 84, (255, 255, 250))
+        ellipse(eye_x + side * 4, eye_y + 12, 39, 54, (74, 43, 26))
+        ellipse(eye_x + side * 7, eye_y + 18, 25, 37, (39, 49, 67))
+        ellipse(eye_x - 13, eye_y - 19, 21, 24, (255, 255, 255))
+        ellipse(eye_x + 16, eye_y + 31, 9, 10, (255, 255, 255))
+        line(eye_x - 54, eye_y - 73, eye_x - 8, eye_y - 83, (134, 65, 34), 16)
 
-    # Treat in the zookeeper's raised hand.
-    line(671, 829, 745, 737, (244, 190, 143), 31)
-    line(737, 726, 793, 673, (126, 74, 30), 13)
-    banana = [(766, 664), (801, 647), (836, 685), (811, 727), (786, 701)]
-    polygon(banana, (255, 218, 48))
-    line(775, 673, 808, 704, (255, 240, 137), 9)
-    ellipse(763, 667, 9, 9, (129, 72, 33))
-    ellipse(837, 684, 9, 9, (129, 72, 33))
-    for x, y, radius in [(337, 500, 18), (682, 434, 14), (512, 174, 18), (895, 530, 15)]:
-        line(x - radius, y, x + radius, y, (255, 255, 245), 7)
-        line(x, y - radius, x, y + radius, (255, 255, 245), 7)
+    # Open joyful smile, nose, muzzle, teeth and tongue.
+    ellipse(cx, cy + 182, 134, 116, (147, 54, 41))
+    ellipse(cx, cy + 202, 92, 65, (104, 35, 44))
+    ellipse(cx, cy + 236, 62, 28, (245, 93, 113))
+    polygon([(cx - 65, cy + 163), (cx - 43, cy + 133), (cx + 45, cy + 133), (cx + 67, cy + 163)],
+            (255, 255, 240))
+    ellipse(cx - 1, cy + 122, 49, 34, (101, 55, 39))
+    ellipse(cx - 13, cy + 111, 12, 7, (255, 255, 255), alpha=0.72)
+    line(cx - 7, cy + 145, cx - 7, cy + 167, (119, 62, 43), 7)
+    line(cx - 7, cy + 167, cx - 43, cy + 174, (119, 62, 43), 7)
+    line(cx - 7, cy + 167, cx + 31, cy + 173, (119, 62, 43), 7)
+
+    # Curved banana and shiny red apple hover beside the cub's mouth.
+    line(667, 581, 704, 624, (183, 104, 7), 63)
+    line(682, 570, 722, 612, (255, 209, 31), 46)
+    line(722, 612, 764, 630, (255, 209, 31), 42)
+    line(764, 630, 803, 616, (255, 209, 31), 38)
+    line(803, 616, 827, 578, (255, 209, 31), 32)
+    line(689, 570, 722, 605, (255, 245, 141), 10)
+    ellipse(670, 581, 13, 15, (120, 76, 33))
+    ellipse(831, 574, 12, 15, (123, 72, 30))
+
+    ellipse(815, 737, 79, 83, (151, 24, 35))
+    ellipse(815, 729, 69, 75, (239, 45, 54))
+    ellipse(784, 700, 22, 30, (255, 155, 133), alpha=0.82)
+    line(816, 660, 822, 636, (91, 58, 31), 13)
+    ellipse(845, 645, 31, 14, (49, 153, 79))
+    line(817, 661, 845, 644, (32, 113, 56), 6)
+
+    for x, y, radius in [(182, 427, 26), (846, 397, 20), (253, 742, 18), (675, 281, 17), (909, 806, 17)]:
+        star(x, y, radius, (255, 246, 147))
+        ellipse(x - radius * 0.2, y - radius * 0.25, radius * 0.18, radius * 0.18, (255, 255, 255))
 
     # PNG scanlines and chunks.
     raw = bytearray()

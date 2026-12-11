@@ -11,9 +11,13 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     var onEvent: ((FeedEvent) -> Void)?
 
     private let cameraNode = SCNNode()
+    private let ambientLightNode = SCNNode()
+    private let sunLightNode = SCNNode()
     private let player = NodeFactory.makePlayer()
     private var tracks: [SCNNode] = []
     private var clouds: [SCNNode] = []
+    private var feverStrips: [SCNNode] = []
+    private var feverAura: SCNNode?
     private var selectedAnimals: [AnimalType] = AnimalType.allCases
     private var nextAnimalIndex = 0
     private var animals: [(node: SCNNode, type: AnimalType, lane: Lane, hit: Bool)] = []
@@ -28,6 +32,9 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     private var combo = 0
     private var running = false
     private var trauma: Float = 0
+    private var fedAnimalCount = 0
+    private var currentBiome: Biome = .sunnySavanna
+    private var feverRemaining: TimeInterval?
     private var random = SystemRandomNumberGenerator()
 
     override init() {
@@ -44,9 +51,22 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
             let track = NodeFactory.makeTrackSegment()
             track.position.z = -Float(index) * 28
             tracks.append(track)
+            for lane in Lane.allCases {
+                let strip = SCNNode(geometry: SCNPlane(width: 1.65, height: 28))
+                strip.geometry?.firstMaterial = SCNMaterial()
+                strip.geometry?.firstMaterial?.lightingModel = .constant
+                strip.geometry?.firstMaterial?.diffuse.contents = UIColor.clear
+                strip.geometry?.firstMaterial?.isDoubleSided = true
+                strip.eulerAngles.x = -.pi / 2
+                strip.position = SCNVector3(lane.position, 0.012, 0)
+                strip.isHidden = true
+                track.addChildNode(strip)
+                feverStrips.append(strip)
+            }
             rootNode.addChildNode(track)
         }
         player.position.z = 0
+        applyBiome(.sunnySavanna, animated: false)
     }
 
     required init?(coder: NSCoder) {
@@ -65,23 +85,21 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
     }
 
     private func setupLighting() {
-        let ambient = SCNNode()
-        ambient.light = SCNLight()
-        ambient.light?.type = .ambient
-        ambient.light?.color = UIColor(red: 0.73, green: 0.90, blue: 1, alpha: 1)
-        ambient.light?.intensity = 470
-        rootNode.addChildNode(ambient)
-        let sun = SCNNode()
-        sun.light = SCNLight()
-        sun.light?.type = .directional
-        sun.light?.color = UIColor(red: 1, green: 0.98, blue: 0.88, alpha: 1)
-        sun.light?.intensity = 1050
-        sun.light?.castsShadow = true
-        sun.light?.shadowMode = .deferred
-        sun.light?.shadowRadius = 7
-        sun.light?.shadowColor = UIColor(white: 0.18, alpha: 0.24)
-        sun.eulerAngles = SCNVector3(-0.75, 0.5, 0)
-        rootNode.addChildNode(sun)
+        ambientLightNode.light = SCNLight()
+        ambientLightNode.light?.type = .ambient
+        ambientLightNode.light?.color = UIColor(red: 0.73, green: 0.90, blue: 1, alpha: 1)
+        ambientLightNode.light?.intensity = 470
+        rootNode.addChildNode(ambientLightNode)
+        sunLightNode.light = SCNLight()
+        sunLightNode.light?.type = .directional
+        sunLightNode.light?.color = UIColor(red: 1, green: 0.98, blue: 0.88, alpha: 1)
+        sunLightNode.light?.intensity = 1050
+        sunLightNode.light?.castsShadow = true
+        sunLightNode.light?.shadowMode = .deferred
+        sunLightNode.light?.shadowRadius = 7
+        sunLightNode.light?.shadowColor = UIColor(white: 0.18, alpha: 0.24)
+        sunLightNode.eulerAngles = SCNVector3(-0.75, 0.5, 0)
+        rootNode.addChildNode(sunLightNode)
 
         let rim = SCNNode()
         rim.light = SCNLight()
@@ -101,13 +119,38 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         }
     }
 
-    func startRun(animals: [AnimalType], speedMultiplier: Double) {
+    func startRun(animals: [AnimalType], speedMultiplier: Double, hat: ZookeeperHat) {
         clearRun()
         selectedAnimals = animals
         self.speedMultiplier = Float(speedMultiplier)
+        applyBiome(.sunnySavanna, animated: false)
+        setHat(hat)
         running = true
         player.isHidden = false
         updateActionSpeed(for: player)
+    }
+
+    func setHat(_ hat: ZookeeperHat) {
+        player.childNodes.filter { $0.name == "equippedHat" }.forEach { $0.removeFromParentNode() }
+        let showSafariHat = hat == .safari
+        player.enumerateChildNodes { node, _ in
+            if node.name == "defaultHat" {
+                node.isHidden = !showSafariHat
+            }
+        }
+        if !showSafariHat {
+            player.addChildNode(NodeFactory.makeHat(hat))
+        }
+    }
+
+    func startRainbowFever() {
+        guard !((feverRemaining ?? 0) > 0) else { return }
+        feverRemaining = 8
+        feverAura?.removeFromParentNode()
+        let aura = NodeFactory.makeFeverAura()
+        player.addChildNode(aura)
+        feverAura = aura
+        feverStrips.forEach { $0.isHidden = false }
     }
 
     func resumeRun() {
@@ -161,6 +204,24 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         lastTime = time
         guard running, delta > 0 else { return }
         let frameDelta = Float(delta) * speedMultiplier
+        if let remaining = feverRemaining {
+            let nextRemaining = remaining - delta
+            if nextRemaining <= 0 {
+                feverRemaining = nil
+                feverAura?.removeFromParentNode()
+                feverAura = nil
+                feverStrips.forEach { $0.isHidden = true }
+                onEvent?(.feverEnded)
+            } else {
+                feverRemaining = nextRemaining
+                let hue = CGFloat((8 - nextRemaining) / 8).truncatingRemainder(dividingBy: 1)
+                for (index, strip) in feverStrips.enumerated() {
+                    let color = UIColor(hue: (hue + CGFloat(index) * 0.13).truncatingRemainder(dividingBy: 1), saturation: 0.9, brightness: 1, alpha: 0.42)
+                    strip.geometry?.firstMaterial?.diffuse.contents = color
+                    strip.geometry?.firstMaterial?.emission.contents = color
+                }
+            }
+        }
         elapsed += delta
         runSpeed = min(18, 8.5 + Float(elapsed / 16) * 0.75)
 
@@ -251,6 +312,19 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
                     break
                 }
             }
+            if collision == nil,
+               feverRemaining != nil,
+               projectile.age > 1.2,
+               abs(projectile.node.position.z - player.position.z) < 45 {
+                let attraction = min(1, delta * 5)
+                projectile.node.position.x += (player.position.x - projectile.node.position.x) * attraction
+                projectile.node.position.z += (player.position.z + 0.2 - projectile.node.position.z) * attraction
+                if abs(projectile.node.position.z - player.position.z) < 0.65 {
+                    projectile.node.removeFromParentNode()
+                    projectiles.remove(at: index)
+                    continue
+                }
+            }
             if let animalIndex = collision {
                 let animal = animals[animalIndex]
                 projectile.node.removeFromParentNode()
@@ -261,6 +335,17 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
                     celebrate(animal.node)
                     animals[animalIndex].hit = true
                     animals.remove(at: animalIndex)
+                    fedAnimalCount += 1
+                    if fedAnimalCount.isMultiple(of: 12) {
+                        let nextBiome = Biome.allCases[(currentBiome.rawValue + 1) % Biome.allCases.count]
+                        applyBiome(nextBiome, animated: true)
+                    }
+                    if feverRemaining != nil {
+                        player.runAction(.sequence([
+                            .rotateBy(x: .pi * 2, y: 0, z: 0, duration: 0.72),
+                            .rotateTo(x: 0, y: 0, z: 0, duration: 0.12)
+                        ]), forKey: "feverSomersault")
+                    }
                 } else {
                     onEvent?(.encouragement("Try a different treat for the \(animal.type.title.lowercased())!"))
                 }
@@ -339,5 +424,71 @@ final class GameScene: SCNScene, SCNSceneRendererDelegate {
         nextAnimalIndex = 0
         combo = 0
         trauma = 0
+        fedAnimalCount = 0
+        feverRemaining = nil
+        feverAura?.removeFromParentNode()
+        feverAura = nil
+        feverStrips.forEach { $0.isHidden = true }
+    }
+
+    private func applyBiome(_ biome: Biome, animated: Bool) {
+        currentBiome = biome
+        let road: UIColor
+        let grass: UIColor
+        let ambient: UIColor
+        let sunlight: UIColor
+        let fog: UIColor
+        switch biome {
+        case .sunnySavanna:
+            road = UIColor(red: 0.68, green: 0.48, blue: 0.23, alpha: 1)
+            grass = UIColor(red: 0.12, green: 0.48, blue: 0.18, alpha: 1)
+            ambient = UIColor(red: 0.79, green: 0.88, blue: 0.73, alpha: 1)
+            sunlight = UIColor(red: 1, green: 0.88, blue: 0.63, alpha: 1)
+            fog = UIColor(red: 0.91, green: 0.84, blue: 0.62, alpha: 1)
+        case .tropicalJungle:
+            road = UIColor(red: 0.32, green: 0.42, blue: 0.34, alpha: 1)
+            grass = UIColor(red: 0.04, green: 0.34, blue: 0.25, alpha: 1)
+            ambient = UIColor(red: 0.45, green: 0.82, blue: 0.73, alpha: 1)
+            sunlight = UIColor(red: 0.66, green: 1, blue: 0.78, alpha: 1)
+            fog = UIColor(red: 0.52, green: 0.78, blue: 0.68, alpha: 1)
+        case .candyMeadow:
+            road = UIColor(red: 0.94, green: 0.62, blue: 0.68, alpha: 1)
+            grass = UIColor(red: 0.43, green: 0.78, blue: 0.57, alpha: 1)
+            ambient = UIColor(red: 0.89, green: 0.8, blue: 1, alpha: 1)
+            sunlight = UIColor(red: 1, green: 0.78, blue: 0.88, alpha: 1)
+            fog = UIColor(red: 0.92, green: 0.74, blue: 0.83, alpha: 1)
+        }
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = animated ? 1.4 : 0
+        fogColor = fog
+        ambientLightNode.light?.color = ambient
+        sunLightNode.light?.color = sunlight
+        sunLightNode.light?.intensity = biome == .tropicalJungle ? 790 : 1050
+        background.contents = NodeFactory.makeSkyGradient(for: biome)
+        for track in tracks {
+            track.childNode(withName: "roadSurface", recursively: false)?.geometry?.firstMaterial?.diffuse.contents = road
+            track.childNode(withName: "grassSurface", recursively: false)?.geometry?.firstMaterial?.diffuse.contents = grass
+            track.childNodes.filter { $0.name == "biomeProps" }.forEach { $0.removeFromParentNode() }
+            let props = NodeFactory.makeBiomeProps(biome)
+            track.addChildNode(props)
+        }
+        SCNTransaction.commit()
+        if animated {
+            onEvent?(.biomeChanged(biome))
+            let confetti = SCNNode()
+            let particles = SCNParticleSystem()
+            particles.birthRate = 180
+            particles.particleLifeSpan = 1.3
+            particles.particleSize = 0.15
+            particles.particleColor = UIColor(red: 1, green: 0.79, blue: 0.16, alpha: 1)
+            particles.particleColorVariation = SCNVector4(0.7, 0.5, 0.9, 0)
+            particles.emitterShape = SCNSphere(radius: 0.3)
+            particles.spreadingAngle = 180
+            particles.particleVelocity = 4
+            confetti.position = SCNVector3(0, 5, -5)
+            confetti.addParticleSystem(particles)
+            rootNode.addChildNode(confetti)
+            confetti.runAction(.sequence([.wait(duration: 1.6), .removeFromParentNode()]))
+        }
     }
 }

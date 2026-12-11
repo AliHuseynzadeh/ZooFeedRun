@@ -17,6 +17,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Generate CoreGraphics App Store Icon
+        run: python3 Scripts/generate_app_icon.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -40,10 +43,10 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/ZooFeedRun.app Payload/
-          zip -r ZooFeedRunner_v1-unsigned.ipa Payload
+          zip -r ZooFeedRunner_v2-unsigned.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZooFeedRunner_v1-IPA
-          path: ZooFeedRunner_v1-unsigned.ipa
+          name: ZooFeedRunner_v2-IPA
+          path: ZooFeedRunner_v2-unsigned.ipa
