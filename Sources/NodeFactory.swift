@@ -4,6 +4,8 @@ import UIKit
 enum NodeFactory {
     private static let foodIconCache = Dictionary(uniqueKeysWithValues: FoodType.allCases.map { ($0, renderFoodIcon($0)) })
     private static let foodBubbleCache = Dictionary(uniqueKeysWithValues: FoodType.allCases.map { ($0, renderFoodBubbleImage($0)) })
+    private static let zebraStripeTexture = makeZebraStripeTexture()
+    private static let cowSpotTexture = makeCowSpotTexture()
 
     static func prewarmFoodImages() {
         _ = foodIconCache
@@ -325,21 +327,34 @@ enum NodeFactory {
         neckerchief.eulerAngles.x = .pi
         root.addChildNode(neckerchief)
 
-        let brim = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.09))
+        let hatGreen = UIColor(red: 0.43, green: 0.57, blue: 0.30, alpha: 1)
+        let brim = sphere(0.55, hatGreen, at: SCNVector3(0, 2.28, 0))
         brim.name = "defaultHat"
-        brim.geometry?.materials = [material(UIColor(red: 0.29, green: 0.47, blue: 0.23, alpha: 1))]
-        brim.position = SCNVector3(0, 2.19, 0)
+        brim.scale = SCNVector3(1, 0.12, 0.82)
         root.addChildNode(brim)
-        let crown = SCNNode(geometry: SCNCylinder(radius: 0.31, height: 0.34))
+        let brimEdge = SCNNode(geometry: SCNTorus(ringRadius: 0.48, pipeRadius: 0.055))
+        brimEdge.name = "defaultHat"
+        brimEdge.geometry?.materials = [material(UIColor(red: 0.32, green: 0.44, blue: 0.23, alpha: 1))]
+        brimEdge.position = SCNVector3(0, 2.29, 0)
+        root.addChildNode(brimEdge)
+        let crown = sphere(0.34, UIColor(red: 0.51, green: 0.65, blue: 0.36, alpha: 1), at: SCNVector3(0, 2.48, -0.015))
         crown.name = "defaultHat"
-        crown.geometry?.materials = [material(UIColor(red: 0.47, green: 0.64, blue: 0.32, alpha: 1))]
-        crown.position = SCNVector3(0, 2.38, 0)
+        crown.scale = SCNVector3(0.88, 0.62, 0.82)
         root.addChildNode(crown)
-        let hatBand = SCNNode(geometry: SCNCylinder(radius: 0.315, height: 0.055))
+        let hatBand = SCNNode(geometry: SCNCylinder(radius: 0.29, height: 0.075))
         hatBand.name = "defaultHat"
-        hatBand.geometry?.materials = [material(UIColor(red: 0.91, green: 0.51, blue: 0.15, alpha: 1))]
-        hatBand.position = SCNVector3(0, 2.29, 0)
+        hatBand.geometry?.materials = [material(UIColor(red: 0.25, green: 0.14, blue: 0.08, alpha: 1))]
+        hatBand.position = SCNVector3(0, 2.36, 0)
         root.addChildNode(hatBand)
+        let buckle = box(SCNVector3(0.13, 0.09, 0.035), UIColor(red: 0.85, green: 0.59, blue: 0.18, alpha: 1), at: SCNVector3(0.18, 2.36, 0.27))
+        buckle.name = "defaultHat"
+        root.addChildNode(buckle)
+        for side in [-1.0, 1.0] {
+            let cord = capsule(0.018, 0.22, UIColor(red: 0.25, green: 0.14, blue: 0.08, alpha: 1), at: SCNVector3(Float(side * 0.36), 2.17, 0.12))
+            cord.name = "defaultHat"
+            cord.eulerAngles.z = Float(side) * -0.26
+            root.addChildNode(cord)
+        }
 
         for side in [-1.0, 1.0] {
             root.addChildNode(sphere(0.11, skin, at: SCNVector3(Float(side * 0.34), 1.9, 0.02)))
@@ -374,25 +389,38 @@ enum NodeFactory {
             break
         case .crown:
             let gold = UIColor(red: 1, green: 0.72, blue: 0.08, alpha: 1)
-            let base = SCNCylinder(radius: 0.38, height: 0.12)
+            let base = SCNCylinder(radius: 0.37, height: 0.12)
             base.firstMaterial = material(gold, roughness: 0.28, emission: UIColor(red: 0.35, green: 0.2, blue: 0.02, alpha: 1))
-            root.addChildNode(SCNNode(geometry: base))
+            let baseNode = SCNNode(geometry: base)
+            baseNode.position.y = 0.02
+            root.addChildNode(baseNode)
             for index in 0..<5 {
-                let point = SCNCone(topRadius: 0.015, bottomRadius: 0.105, height: 0.38)
+                let point = SCNCone(topRadius: 0.012, bottomRadius: 0.092, height: 0.32)
                 point.firstMaterial = material(gold, roughness: 0.28)
                 let node = SCNNode(geometry: point)
-                node.position = SCNVector3(Float(index - 2) * 0.14, 0.2, 0)
+                node.position = SCNVector3(Float(index - 2) * 0.14, 0.19, 0)
                 root.addChildNode(node)
             }
-            root.addChildNode(sphere(0.07, .systemPink, at: SCNVector3(0, 0.02, -0.37)))
+            for (index, jewelColor) in [UIColor.systemRed, .systemBlue, .systemGreen].enumerated() {
+                root.addChildNode(sphere(0.047, jewelColor, at: SCNVector3(Float(index - 1) * 0.2, 0.02, 0.355), roughness: 0.2))
+            }
         case .chef:
             let white = UIColor(red: 1, green: 0.98, blue: 0.9, alpha: 1)
             let brim = SCNCylinder(radius: 0.37, height: 0.1)
             brim.firstMaterial = material(white)
-            root.addChildNode(SCNNode(geometry: brim))
-            for index in 0..<4 {
-                let puff = sphere(0.19, white)
-                puff.position = SCNVector3(Float(index - 2) * 0.13, 0.2, 0)
+            let bandNode = SCNNode(geometry: brim)
+            bandNode.position.y = 0.01
+            root.addChildNode(bandNode)
+            for index in 0..<12 {
+                let angle = Float(index) * .pi / 6
+                let pleat = sphere(0.055, UIColor(red: 0.86, green: 0.87, blue: 0.83, alpha: 1))
+                pleat.position = SCNVector3(cos(angle) * 0.35, 0.04, sin(angle) * 0.35)
+                pleat.scale = SCNVector3(0.45, 1.2, 0.45)
+                root.addChildNode(pleat)
+            }
+            for index in 0..<5 {
+                let puff = sphere(0.18, white)
+                puff.position = SCNVector3(Float(index - 2) * 0.13, 0.19, 0)
                 root.addChildNode(puff)
             }
         case .space:
@@ -404,16 +432,17 @@ enum NodeFactory {
             )
             let dome = SCNNode(geometry: helmet)
             dome.scale = SCNVector3(1, 0.85, 0.9)
+            dome.position.y = 0.16
             root.addChildNode(dome)
             let rim = SCNTorus(ringRadius: 0.43, pipeRadius: 0.055)
             rim.firstMaterial = material(UIColor(red: 0.93, green: 0.96, blue: 1, alpha: 1), roughness: 0.25)
             let rimNode = SCNNode(geometry: rim)
             rimNode.eulerAngles.x = .pi / 2
-            rimNode.position.y = -0.08
+            rimNode.position.y = -0.11
             root.addChildNode(rimNode)
-            root.addChildNode(sphere(0.09, .systemCyan, at: SCNVector3(0.32, 0.02, -0.28)))
+            root.addChildNode(sphere(0.075, .systemCyan, at: SCNVector3(0.34, 0.08, -0.23)))
         }
-        root.position.y = 2.4
+        root.position.y = 2.28
         return root
     }
 
@@ -575,43 +604,17 @@ enum NodeFactory {
                 root.addChildNode(sphere(0.11, darkBrown, at: point))
             }
         case .zebra:
-            let cream = UIColor(red: 0.98, green: 0.96, blue: 0.87, alpha: 1)
-            let black = UIColor(red: 0.12, green: 0.14, blue: 0.17, alpha: 1)
-            root.addChildNode(sphere(0.62, cream, at: SCNVector3(0, 0.92, 0)))
-            root.addChildNode(sphere(0.49, cream, at: SCNVector3(0, 1.62, 0.08)))
-            root.addChildNode(sphere(0.34, cream, at: SCNVector3(0, 1.47, 0.42)))
-            for side in [-1.0, 1.0] {
-                let ear = capsule(0.09, 0.48, black, at: SCNVector3(Float(side * 0.32), 2.06, 0.02))
-                ear.eulerAngles.z = Float(side) * -0.22
-                root.addChildNode(ear)
-                let patch = sphere(0.15, black, at: SCNVector3(Float(side * 0.17), 1.68, 0.48))
-                patch.scale = SCNVector3(0.72, 1.1, 0.3)
-                root.addChildNode(patch)
-                for stripe in 0..<4 {
-                    let line = box(SCNVector3(0.10, 0.10, 0.72), black, at: SCNVector3(Float(side) * (0.18 + Float(stripe) * 0.11), 0.85 + Float(stripe % 2) * 0.2, 0.04))
-                    line.eulerAngles.z = Float(side) * (0.2 + Float(stripe) * 0.09)
-                    root.addChildNode(line)
-                }
-            }
-            root.addChildNode(sphere(0.075, black, at: SCNVector3(0, 1.48, 0.72)))
-            addEyes(to: root, y: 1.75, z: 0.48)
-            addTail(to: root, color: black)
-            addLegs(to: root, color: black, count: 4, height: 0.68)
+            makeZebra(into: root)
         case .panda:
-            let black = UIColor(red: 0.10, green: 0.13, blue: 0.15, alpha: 1)
-            let cream = UIColor(red: 1, green: 0.97, blue: 0.88, alpha: 1)
-            root.addChildNode(sphere(0.67, black, at: SCNVector3(0, 0.94, 0)))
-            root.addChildNode(sphere(0.49, cream, at: SCNVector3(0, 1.62, 0.08)))
-            root.addChildNode(sphere(0.30, cream, at: SCNVector3(0, 1.42, 0.42)))
-            for side in [-1.0, 1.0] {
-                root.addChildNode(sphere(0.18, black, at: SCNVector3(Float(side * 0.35), 2.04, 0.02)))
-                let eyePatch = sphere(0.13, black, at: SCNVector3(Float(side * 0.16), 1.70, 0.46))
-                eyePatch.scale = SCNVector3(0.72, 1.18, 0.35)
-                root.addChildNode(eyePatch)
-            }
-            addEyes(to: root, y: 1.72, z: 0.54)
-            root.addChildNode(sphere(0.08, black, at: SCNVector3(0, 1.47, 0.68)))
-            addLegs(to: root, color: black, count: 4, height: 0.7)
+            makePanda(into: root)
+        case .cow:
+            makeCow(into: root)
+        case .sheep:
+            makeSheep(into: root)
+        case .cat:
+            makeCat(into: root)
+        case .dog:
+            makeDog(into: root)
         }
 
         root.addChildNode(groundShadow(radius: type == .elephant ? 0.78 : 0.58))
@@ -649,6 +652,390 @@ enum NodeFactory {
             .moveBy(x: 0, y: -0.07, z: 0, duration: 0.28)
         ])), forKey: "bounce")
         return root
+    }
+
+    private static func makeZebra(into root: SCNNode) {
+        let cream = UIColor(red: 0.98, green: 0.96, blue: 0.89, alpha: 1)
+        let charcoal = UIColor(red: 0.10, green: 0.12, blue: 0.14, alpha: 1)
+        let torso = sphere(0.7, cream, at: SCNVector3(0, 0.93, -0.02))
+        torso.scale = SCNVector3(1, 0.78, 1.28)
+        torso.geometry?.firstMaterial?.diffuse.contents = zebraStripeTexture
+        root.addChildNode(torso)
+
+        let neck = capsule(0.29, 1.08, cream, at: SCNVector3(0, 1.56, 0.36))
+        neck.eulerAngles.x = 0.34
+        neck.geometry?.firstMaterial?.diffuse.contents = zebraStripeTexture
+        root.addChildNode(neck)
+        let head = sphere(0.34, cream, at: SCNVector3(0, 2.03, 0.56))
+        head.scale = SCNVector3(0.82, 0.9, 1.25)
+        root.addChildNode(head)
+        let muzzle = capsule(0.19, 0.48, UIColor(red: 0.34, green: 0.36, blue: 0.37, alpha: 1), at: SCNVector3(0, 1.91, 0.89))
+        muzzle.eulerAngles.x = .pi / 2
+        muzzle.scale = SCNVector3(1, 0.92, 0.72)
+        root.addChildNode(muzzle)
+        root.addChildNode(sphere(0.075, charcoal, at: SCNVector3(-0.09, 1.96, 1.025)))
+        root.addChildNode(sphere(0.075, charcoal, at: SCNVector3(0.09, 1.96, 1.025)))
+        addEyes(to: root, y: 2.09, z: 0.82)
+
+        for side in [-1.0, 1.0] {
+            let ear = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.11, height: 0.42))
+            ear.geometry?.materials = [material(charcoal)]
+            ear.position = SCNVector3(Float(side * 0.23), 2.38, 0.38)
+            ear.eulerAngles.z = Float(side) * -0.22
+            root.addChildNode(ear)
+            root.addChildNode(sphere(0.06, charcoal, at: SCNVector3(Float(side * 0.23), 2.51, 0.38)))
+        }
+
+        for index in 0..<7 {
+            let maneColor = index.isMultiple(of: 2) ? charcoal : cream
+            let spike = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.105, height: 0.24))
+            spike.geometry?.materials = [material(maneColor)]
+            spike.position = SCNVector3(0, 1.46 + Float(index) * 0.105, 0.63 - Float(index) * 0.045)
+            spike.eulerAngles.x = -.pi / 7
+            root.addChildNode(spike)
+        }
+
+        for z in [-0.76, -0.48, -0.19, 0.12, 0.42, 0.69] {
+            let stripe = SCNNode(geometry: SCNTorus(ringRadius: 0.52, pipeRadius: 0.052))
+            stripe.geometry?.materials = [material(charcoal)]
+            stripe.scale = SCNVector3(1, 0.78, 1)
+            stripe.position = SCNVector3(0, 0.94, Float(z))
+            root.addChildNode(stripe)
+        }
+        for y in [1.32, 1.55, 1.78, 1.98] {
+            let stripe = SCNNode(geometry: SCNTorus(ringRadius: 0.255, pipeRadius: 0.045))
+            stripe.geometry?.materials = [material(charcoal)]
+            stripe.position = SCNVector3(0, Float(y), 0.38)
+            stripe.eulerAngles.x = .pi / 2
+            root.addChildNode(stripe)
+        }
+        for side in [-1.0, 1.0] {
+            for z in [-0.48, 0.43] {
+                let leg = capsule(0.105, 0.72, cream, at: SCNVector3(Float(side * 0.42), 0.43, Float(z)))
+                leg.name = "animalLeg"
+                leg.geometry?.firstMaterial?.diffuse.contents = zebraStripeTexture
+                root.addChildNode(leg)
+                for y in [0.35, 0.53, 0.69] {
+                    let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.105, pipeRadius: 0.027))
+                    ring.geometry?.materials = [material(charcoal)]
+                    ring.position = SCNVector3(Float(side * 0.42), Float(y), Float(z))
+                    ring.eulerAngles.x = .pi / 2
+                    root.addChildNode(ring)
+                }
+                root.addChildNode(box(SCNVector3(0.22, 0.15, 0.27), charcoal, at: SCNVector3(Float(side * 0.42), 0.1, Float(z + 0.015))))
+            }
+        }
+        let tail = capsule(0.055, 0.67, charcoal, at: SCNVector3(0, 0.91, -0.83))
+        tail.eulerAngles.x = 0.6
+        tail.runAction(.repeatForever(.sequence([.rotateBy(x: 0, y: 0, z: 0.32, duration: 0.55), .rotateBy(x: 0, y: 0, z: -0.64, duration: 0.55), .rotateBy(x: 0, y: 0, z: 0.32, duration: 0.55)])))
+        root.addChildNode(tail)
+        root.addChildNode(sphere(0.13, charcoal, at: SCNVector3(0, 1.19, -0.91)))
+    }
+
+    private static func makePanda(into root: SCNNode) {
+        let black = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
+        let cream = UIColor(red: 1, green: 0.975, blue: 0.91, alpha: 1)
+        let belly = sphere(0.76, cream, at: SCNVector3(0, 0.99, -0.02))
+        belly.scale = SCNVector3(1, 0.93, 1.06)
+        root.addChildNode(belly)
+        let saddle = sphere(0.64, black, at: SCNVector3(0, 1.36, -0.02))
+        saddle.scale = SCNVector3(1.13, 0.48, 0.9)
+        root.addChildNode(saddle)
+        let head = sphere(0.53, cream, at: SCNVector3(0, 1.88, 0.18))
+        head.scale = SCNVector3(1.04, 0.98, 0.92)
+        root.addChildNode(head)
+
+        for side in [-1.0, 1.0] {
+            let ear = sphere(0.22, black, at: SCNVector3(Float(side * 0.41), 2.27, 0.12), roughness: 0.28)
+            ear.scale = SCNVector3(1, 0.98, 0.72)
+            root.addChildNode(ear)
+            let patch = sphere(0.18, black, at: SCNVector3(Float(side * 0.19), 1.95, 0.62), roughness: 0.34)
+            patch.scale = SCNVector3(0.76, 1.43, 0.42)
+            patch.eulerAngles.z = Float(side) * -0.24
+            root.addChildNode(patch)
+            let eye = sphere(0.078, .black, at: SCNVector3(Float(side * 0.17), 1.96, 0.705), roughness: 0.12)
+            root.addChildNode(eye)
+            root.addChildNode(sphere(0.025, .white, at: SCNVector3(Float(side * 0.17 - 0.022), 1.99, 0.771), roughness: 0.1))
+            let arm = capsule(0.23, 0.68, black, at: SCNVector3(Float(side * 0.66), 1.08, 0.13))
+            arm.eulerAngles.z = Float(side) * -0.22
+            root.addChildNode(arm)
+            let paw = sphere(0.27, black, at: SCNVector3(Float(side * 0.7), 0.69, 0.28))
+            paw.scale = SCNVector3(1.05, 0.75, 1.18)
+            root.addChildNode(paw)
+            for z in [-0.38, 0.38] {
+                let leg = capsule(0.25, 0.55, black, at: SCNVector3(Float(side * 0.43), 0.39, Float(z)))
+                leg.name = "animalLeg"
+                root.addChildNode(leg)
+                root.addChildNode(sphere(0.29, black, at: SCNVector3(Float(side * 0.43), 0.13, Float(z + 0.15))))
+            }
+        }
+        root.addChildNode(sphere(0.28, cream, at: SCNVector3(0, 1.63, 0.62)))
+        root.addChildNode(sphere(0.085, black, at: SCNVector3(0, 1.73, 0.86), roughness: 0.22))
+        for side in [-1.0, 1.0] {
+            let smile = capsule(0.018, 0.16, black, at: SCNVector3(Float(side * 0.075), 1.54, 0.84))
+            smile.eulerAngles.z = Float(side) * -0.58
+            root.addChildNode(smile)
+        }
+        root.addChildNode(sphere(0.13, cream, at: SCNVector3(0, 0.89, -0.78)))
+    }
+
+    private static func makeCow(into root: SCNNode) {
+        let cream = UIColor(red: 0.97, green: 0.94, blue: 0.86, alpha: 1)
+        let black = UIColor(red: 0.12, green: 0.13, blue: 0.14, alpha: 1)
+        let body = sphere(0.7, cream, at: SCNVector3(0, 1.0, 0))
+        body.scale = SCNVector3(1.13, 0.81, 1.28)
+        body.geometry?.firstMaterial?.diffuse.contents = cowSpotTexture
+        root.addChildNode(body)
+        for (x, y, z, sx, sy, sz) in [
+            (-0.62, 1.28, 0.02, 0.32, 0.29, 0.18),
+            (0.63, 0.87, 0.14, 0.28, 0.23, 0.16),
+            (-0.52, 0.92, -0.63, 0.25, 0.2, 0.13),
+            (0.5, 1.3, -0.56, 0.31, 0.25, 0.14)
+        ] {
+            let spot = sphere(1, black, at: SCNVector3(Float(x), Float(y), Float(z)))
+            spot.scale = SCNVector3(Float(sx), Float(sy), Float(sz))
+            root.addChildNode(spot)
+        }
+        root.addChildNode(capsule(0.24, 0.74, cream, at: SCNVector3(0, 1.55, 0.38)))
+        root.addChildNode(sphere(0.38, cream, at: SCNVector3(0, 1.93, 0.49)))
+        for side in [-1.0, 1.0] {
+            let ear = sphere(0.2, UIColor(red: 0.89, green: 0.78, blue: 0.72, alpha: 1), at: SCNVector3(Float(side * 0.53), 1.93, 0.36))
+            ear.scale = SCNVector3(1.35, 0.5, 0.7)
+            ear.eulerAngles.z = Float(side) * -0.28
+            root.addChildNode(ear)
+            let horn = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.09, height: 0.29))
+            horn.geometry?.materials = [material(UIColor(red: 0.87, green: 0.82, blue: 0.69, alpha: 1))]
+            horn.position = SCNVector3(Float(side * 0.25), 2.25, 0.34)
+            root.addChildNode(horn)
+        }
+        addEyes(to: root, y: 2.0, z: 0.81)
+        let muzzle = sphere(0.29, UIColor(red: 0.96, green: 0.63, blue: 0.65, alpha: 1), at: SCNVector3(0, 1.77, 0.83))
+        muzzle.scale = SCNVector3(1.28, 0.68, 0.52)
+        root.addChildNode(muzzle)
+        for side in [-1.0, 1.0] {
+            root.addChildNode(sphere(0.035, UIColor(red: 0.44, green: 0.22, blue: 0.23, alpha: 1), at: SCNVector3(Float(side * 0.13), 1.79, 0.98)))
+        }
+        for side in [-1.0, 1.0] {
+            for z in [-0.49, 0.49] {
+                let leg = capsule(0.12, 0.68, cream, at: SCNVector3(Float(side * 0.43), 0.42, Float(z)))
+                leg.name = "animalLeg"
+                root.addChildNode(leg)
+                root.addChildNode(box(SCNVector3(0.24, 0.15, 0.27), black, at: SCNVector3(Float(side * 0.43), 0.1, Float(z + 0.015))))
+            }
+        }
+        let udder = sphere(0.2, UIColor(red: 0.88, green: 0.48, blue: 0.56, alpha: 1), at: SCNVector3(0, 0.48, -0.12))
+        udder.scale = SCNVector3(1, 0.7, 0.9)
+        root.addChildNode(udder)
+        for side in [-1.0, 1.0] {
+            for z in [-0.2, 0.0] {
+                root.addChildNode(capsule(0.035, 0.17, UIColor(red: 0.86, green: 0.43, blue: 0.51, alpha: 1), at: SCNVector3(Float(side * 0.09), 0.38, Float(z))))
+            }
+        }
+        let tail = capsule(0.045, 0.58, cream, at: SCNVector3(0, 0.99, -0.9))
+        tail.eulerAngles.x = 0.55
+        root.addChildNode(tail)
+        root.addChildNode(sphere(0.13, black, at: SCNVector3(0, 1.23, -1.0)))
+    }
+
+    private static func makeSheep(into root: SCNNode) {
+        let wool = UIColor(red: 0.97, green: 0.94, blue: 0.85, alpha: 1)
+        let charcoal = UIColor(red: 0.18, green: 0.19, blue: 0.20, alpha: 1)
+        let body = sphere(0.62, wool, at: SCNVector3(0, 1.05, -0.02))
+        body.scale = SCNVector3(1.12, 0.9, 1.25)
+        root.addChildNode(body)
+        for y in [0.76, 1.08, 1.38] {
+            for index in 0..<7 {
+                let angle = Double(index) * .pi / 3.5
+                let puff = sphere(0.25, wool, at: SCNVector3(Float(cos(angle) * 0.48), Float(y), Float(sin(angle) * 0.67)))
+                puff.scale = SCNVector3(1, 0.93, 0.9)
+                root.addChildNode(puff)
+            }
+        }
+        for side in [-1.0, 1.0] {
+            root.addChildNode(sphere(0.29, wool, at: SCNVector3(Float(side * 0.28), 1.65, 0.36)))
+        }
+        let face = sphere(0.31, charcoal, at: SCNVector3(0, 1.69, 0.51))
+        face.scale = SCNVector3(0.88, 1.18, 0.9)
+        root.addChildNode(face)
+        for side in [-1.0, 1.0] {
+            let ear = sphere(0.22, charcoal, at: SCNVector3(Float(side * 0.48), 1.73, 0.39))
+            ear.scale = SCNVector3(1.25, 0.48, 0.54)
+            ear.eulerAngles.z = Float(side) * -0.18
+            root.addChildNode(ear)
+        }
+        addEyes(to: root, y: 1.78, z: 0.77)
+        root.addChildNode(sphere(0.085, UIColor(red: 0.94, green: 0.52, blue: 0.57, alpha: 1), at: SCNVector3(0, 1.56, 0.78)))
+        for side in [-1.0, 1.0] {
+            let leg = capsule(0.075, 0.72, charcoal, at: SCNVector3(Float(side * 0.38), 0.4, Float(side > 0 ? 0.45 : -0.45)))
+            leg.name = "animalLeg"
+            root.addChildNode(leg)
+            root.addChildNode(box(SCNVector3(0.17, 0.11, 0.2), charcoal, at: SCNVector3(Float(side * 0.38), 0.075, Float(side > 0 ? 0.46 : -0.46))))
+        }
+    }
+
+    private static func makeCat(into root: SCNNode) {
+        let orange = UIColor(red: 0.86, green: 0.39, blue: 0.15, alpha: 1)
+        let cream = UIColor(red: 0.97, green: 0.87, blue: 0.68, alpha: 1)
+        let body = sphere(0.48, orange, at: SCNVector3(0, 0.93, -0.03))
+        body.scale = SCNVector3(0.86, 0.88, 1.35)
+        root.addChildNode(body)
+        let chest = sphere(0.34, cream, at: SCNVector3(0, 1.06, 0.36))
+        chest.scale = SCNVector3(0.82, 1.12, 0.52)
+        root.addChildNode(chest)
+        let head = sphere(0.4, orange, at: SCNVector3(0, 1.72, 0.43))
+        root.addChildNode(head)
+        for side in [-1.0, 1.0] {
+            let ear = SCNNode(geometry: SCNCone(topRadius: 0.012, bottomRadius: 0.19, height: 0.46))
+            ear.geometry?.materials = [material(orange)]
+            ear.position = SCNVector3(Float(side * 0.27), 2.08, 0.39)
+            ear.eulerAngles.z = Float(side) * -0.18
+            root.addChildNode(ear)
+            let inner = SCNNode(geometry: SCNCone(topRadius: 0.008, bottomRadius: 0.105, height: 0.31))
+            inner.geometry?.materials = [material(UIColor(red: 0.96, green: 0.55, blue: 0.58, alpha: 1))]
+            inner.position = SCNVector3(Float(side * 0.27), 2.08, 0.47)
+            inner.eulerAngles.z = Float(side) * -0.18
+            root.addChildNode(inner)
+            root.addChildNode(sphere(0.065, UIColor(red: 0.44, green: 0.62, blue: 0.2, alpha: 1), at: SCNVector3(Float(side * 0.15), 1.77, 0.79)))
+            root.addChildNode(sphere(0.025, .black, at: SCNVector3(Float(side * 0.15), 1.77, 0.85)))
+            for whisker in 0..<3 {
+                let line = capsule(0.012, 0.42, UIColor(white: 0.97, alpha: 1), at: SCNVector3(Float(side) * 0.25, 1.61 - Float(whisker) * 0.055, 0.75))
+                line.eulerAngles.z = Float(side) * (0.13 + Float(whisker) * 0.17)
+                line.eulerAngles.x = .pi / 2
+                root.addChildNode(line)
+            }
+            for stripe in 0..<2 {
+                let mark = capsule(0.025, 0.26, UIColor(red: 0.35, green: 0.17, blue: 0.09, alpha: 1), at: SCNVector3(Float(side) * (0.22 + Float(stripe) * 0.06), 1.91, 0.67))
+                mark.eulerAngles.z = Float(side) * 0.45
+                root.addChildNode(mark)
+            }
+        }
+        for side in [-1.0, 1.0] {
+            for z in [-0.38, 0.38] {
+                let leg = capsule(0.1, 0.68, orange, at: SCNVector3(Float(side * 0.3), 0.43, Float(z)))
+                leg.name = "animalLeg"
+                root.addChildNode(leg)
+                root.addChildNode(sphere(0.14, cream, at: SCNVector3(Float(side * 0.3), 0.12, Float(z + 0.02))))
+            }
+        }
+        root.addChildNode(sphere(0.19, cream, at: SCNVector3(0, 1.56, 0.76)))
+        let nose = SCNNode(geometry: SCNCone(topRadius: 0.005, bottomRadius: 0.07, height: 0.1))
+        nose.geometry?.materials = [material(UIColor(red: 0.91, green: 0.42, blue: 0.5, alpha: 1))]
+        nose.position = SCNVector3(0, 1.63, 0.91)
+        nose.eulerAngles.x = .pi / 2
+        root.addChildNode(nose)
+        let tail = SCNNode()
+        tail.position = SCNVector3(0.14, 0.98, -0.62)
+        for index in 0..<5 {
+            let segment = capsule(0.07 - CGFloat(index) * 0.007, 0.3, index.isMultiple(of: 2) ? orange : cream, at: SCNVector3(0, 0.13, -Float(index) * 0.22))
+            segment.eulerAngles.x = -.pi / 2
+            segment.eulerAngles.z = -0.34
+            tail.addChildNode(segment)
+        }
+        tail.runAction(.repeatForever(.sequence([.rotateBy(x: 0, y: 0, z: 0.28, duration: 0.48), .rotateBy(x: 0, y: 0, z: -0.56, duration: 0.48), .rotateBy(x: 0, y: 0, z: 0.28, duration: 0.48)])))
+        root.addChildNode(tail)
+    }
+
+    private static func makeDog(into root: SCNNode) {
+        let tan = UIColor(red: 0.78, green: 0.51, blue: 0.25, alpha: 1)
+        let cream = UIColor(red: 0.98, green: 0.86, blue: 0.66, alpha: 1)
+        let body = sphere(0.6, tan, at: SCNVector3(0, 0.96, -0.02))
+        body.scale = SCNVector3(1, 0.82, 1.28)
+        root.addChildNode(body)
+        let chest = sphere(0.4, cream, at: SCNVector3(0, 1.06, 0.43))
+        chest.scale = SCNVector3(0.88, 1.02, 0.58)
+        root.addChildNode(chest)
+        root.addChildNode(sphere(0.43, tan, at: SCNVector3(0, 1.68, 0.44)))
+        let muzzle = sphere(0.26, cream, at: SCNVector3(0, 1.48, 0.78))
+        muzzle.scale = SCNVector3(1.15, 0.68, 0.78)
+        root.addChildNode(muzzle)
+        for side in [-1.0, 1.0] {
+            let ear = capsule(0.14, 0.52, UIColor(red: 0.48, green: 0.29, blue: 0.16, alpha: 1), at: SCNVector3(Float(side * 0.39), 1.59, 0.27))
+            ear.eulerAngles.z = Float(side) * 0.42
+            root.addChildNode(ear)
+            root.addChildNode(sphere(0.06, .black, at: SCNVector3(Float(side * 0.16), 1.76, 0.81), roughness: 0.18))
+        }
+        for side in [-1.0, 1.0] {
+            for z in [-0.46, 0.46] {
+                let leg = capsule(0.14, 0.68, tan, at: SCNVector3(Float(side * 0.4), 0.42, Float(z)))
+                leg.name = "animalLeg"
+                root.addChildNode(leg)
+                let paw = sphere(0.19, cream, at: SCNVector3(Float(side * 0.4), 0.13, Float(z + 0.03)))
+                paw.scale = SCNVector3(1.12, 0.72, 1.25)
+                root.addChildNode(paw)
+            }
+        }
+        root.addChildNode(sphere(0.085, .black, at: SCNVector3(0, 1.58, 0.99), roughness: 0.13))
+        let tongue = sphere(0.1, UIColor(red: 0.95, green: 0.3, blue: 0.43, alpha: 1), at: SCNVector3(0, 1.34, 0.83))
+        tongue.scale = SCNVector3(0.65, 1.25, 0.52)
+        root.addChildNode(tongue)
+        let collar = SCNNode(geometry: SCNTorus(ringRadius: 0.31, pipeRadius: 0.055))
+        collar.geometry?.materials = [material(UIColor(red: 0.75, green: 0.12, blue: 0.16, alpha: 1))]
+        collar.position = SCNVector3(0, 1.28, 0.12)
+        collar.eulerAngles.x = .pi / 2
+        root.addChildNode(collar)
+        let tag = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.075, height: 0.13))
+        tag.geometry?.materials = [material(UIColor(red: 0.94, green: 0.68, blue: 0.18, alpha: 1), roughness: 0.25)]
+        tag.position = SCNVector3(0, 1.17, 0.43)
+        tag.eulerAngles.x = .pi
+        root.addChildNode(tag)
+        let tail = capsule(0.07, 0.54, tan, at: SCNVector3(0, 1.12, -0.86))
+        tail.eulerAngles.x = 0.8
+        tail.runAction(.repeatForever(.sequence([.rotateBy(x: 0, y: 0, z: 0.42, duration: 0.25), .rotateBy(x: 0, y: 0, z: -0.84, duration: 0.25), .rotateBy(x: 0, y: 0, z: 0.42, duration: 0.25)])))
+        root.addChildNode(tail)
+    }
+
+    private static func makeZebraStripeTexture() -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: format)
+        return renderer.image { context in
+            context.cgContext.setFillColor(UIColor(red: 0.98, green: 0.96, blue: 0.89, alpha: 1).cgColor)
+            context.cgContext.fill(CGRect(x: 0, y: 0, width: 512, height: 512))
+            let stripe = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
+            for index in 0..<12 {
+                let x = CGFloat(index) * 48 - 10
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: x, y: 0))
+                path.addCurve(to: CGPoint(x: x + 24, y: 512), controlPoint1: CGPoint(x: x + 40, y: 155), controlPoint2: CGPoint(x: x - 24, y: 355))
+                path.lineWidth = index.isMultiple(of: 3) ? 27 : 21
+                path.lineCapStyle = .butt
+                stripe.setStroke()
+                path.stroke()
+            }
+        }
+    }
+
+    private static func makeCowSpotTexture() -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: format)
+        return renderer.image { context in
+            context.cgContext.setFillColor(UIColor(red: 0.97, green: 0.94, blue: 0.86, alpha: 1).cgColor)
+            context.cgContext.fill(CGRect(x: 0, y: 0, width: 512, height: 512))
+            let spots: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+                (70, 95, 94, 82), (220, 60, 110, 76), (390, 105, 120, 98),
+                (120, 260, 118, 110), (300, 235, 84, 125), (465, 290, 90, 106),
+                (42, 430, 100, 84), (218, 430, 120, 108), (395, 438, 105, 80)
+            ]
+            for (index, spot) in spots.enumerated() {
+                let x = spot.0
+                let y = spot.1
+                let width = spot.2
+                let height = spot.3
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: x + width * 0.5, y: y))
+                path.addCurve(to: CGPoint(x: x, y: y + height * 0.5), controlPoint1: CGPoint(x: x + width * 0.18, y: y - height * 0.08), controlPoint2: CGPoint(x: x - width * 0.12, y: y + height * 0.32))
+                path.addCurve(to: CGPoint(x: x + width * 0.5, y: y + height), controlPoint1: CGPoint(x: x - width * 0.1, y: y + height * 0.72), controlPoint2: CGPoint(x: x + width * 0.34, y: y + height * 1.1))
+                path.addCurve(to: CGPoint(x: x + width, y: y + height * 0.5), controlPoint1: CGPoint(x: x + width * 0.76, y: y + height * 1.08), controlPoint2: CGPoint(x: x + width * 1.12, y: y + height * 0.64))
+                path.addCurve(to: CGPoint(x: x + width * 0.5, y: y), controlPoint1: CGPoint(x: x + width * 1.08, y: y + height * 0.22), controlPoint2: CGPoint(x: x + width * 0.7, y: y - height * 0.12))
+                path.close()
+                let color = index.isMultiple(of: 4)
+                    ? UIColor(red: 0.32, green: 0.22, blue: 0.17, alpha: 1)
+                    : UIColor(red: 0.12, green: 0.13, blue: 0.14, alpha: 1)
+                color.setFill()
+                path.fill()
+            }
+        }
     }
 
     private static func addEyes(to node: SCNNode, y: Float, z: Float) {

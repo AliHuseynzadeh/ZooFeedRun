@@ -44,6 +44,10 @@ enum AnimalType: String, CaseIterable, Equatable, Hashable, Sendable {
     case zebra
     case elephant
     case panda
+    case cow
+    case sheep
+    case cat
+    case dog
 
     var title: String { rawValue.capitalized }
     var emoji: String {
@@ -54,6 +58,10 @@ enum AnimalType: String, CaseIterable, Equatable, Hashable, Sendable {
         case .zebra: "🦓"
         case .elephant: "🐘"
         case .panda: "🐼"
+        case .cow: "🐄"
+        case .sheep: "🐑"
+        case .cat: "🐈"
+        case .dog: "🐕"
         }
     }
 
@@ -65,6 +73,10 @@ enum AnimalType: String, CaseIterable, Equatable, Hashable, Sendable {
         case .zebra: (0.24, 0.67, 0.87)
         case .elephant: (0.50, 0.58, 0.72)
         case .panda: (0.30, 0.72, 0.48)
+        case .cow: (0.86, 0.78, 0.65)
+        case .sheep: (0.85, 0.79, 0.67)
+        case .cat: (0.93, 0.53, 0.26)
+        case .dog: (0.82, 0.57, 0.30)
         }
     }
 
@@ -72,9 +84,10 @@ enum AnimalType: String, CaseIterable, Equatable, Hashable, Sendable {
         switch self {
         case .lion: .meat
         case .monkey: .banana
-        case .giraffe, .zebra: .leaves
+        case .giraffe, .zebra, .cow, .sheep: .leaves
         case .elephant: .apple
         case .panda: .carrot
+        case .cat, .dog: .meat
         }
     }
 

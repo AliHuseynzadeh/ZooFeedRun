@@ -161,7 +161,7 @@ struct ContentView: View {
             .padding(.top, 5)
 
             HStack(spacing: 9) {
-                Text("⭐ \(game.zooStars)  \(game.encouragement)")
+                Text(game.isFeverActive ? "⭐ \(game.zooStars)" : "⭐ \(game.zooStars)  \(game.encouragement)")
                     .font(.system(size: 10, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.45))
                     .lineLimit(1)
@@ -553,7 +553,9 @@ struct ContentView: View {
     private func postcardStat(_ label: String, _ value: String) -> some View {
         VStack(spacing: 4) {
             Text(value).font(.system(size: 15, weight: .black, design: .rounded))
-            Text(label).font(.system(size: 8, weight: .heavy, design: .rounded)).foregroundStyle(.secondary)
+            Text(label)
+                .font(.system(size: 8, weight: .heavy, design: .rounded))
+                .foregroundStyle(Color(red: 0.2, green: 0.255, blue: 0.333))
         }
     }
 
@@ -587,7 +589,7 @@ private struct MainMenuView: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 14) {
                 VStack(spacing: 4) {
-                    Text("🦁  ZooFeedRunner  🦒")
+                    Text("🦁  ZooFeedRunner_v5  🦒")
                         .font(.system(size: 27, weight: .black, design: .rounded))
                         .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
                     Text("A happy little run through the zoo!")

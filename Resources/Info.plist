@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key>
-    <string>ZooFeedRunner_v4</string>
+    <string>ZooFeedRunner_v5</string>
     <key>CFBundleIdentifier</key>
     <string>com.alihuseynzadeh.ZooFeedRun</string>
     <key>CFBundleName</key>
@@ -11,9 +11,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>4.0</string>
+    <string>5.0</string>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UILaunchScreen</key>
