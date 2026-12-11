@@ -366,7 +366,7 @@ enum NodeFactory {
     private static func makeSafariHat() -> SCNNode {
         let root = SCNNode()
         root.name = "defaultHat"
-        root.position.y = 0.33
+        root.position.y = 0.28
         root.eulerAngles.x = -0.11
         let leather = UIColor(red: 0.43, green: 0.57, blue: 0.30, alpha: 1)
         let brim = sphere(0.56, leather)
@@ -450,7 +450,7 @@ enum NodeFactory {
             root.addChildNode(rimNode)
             root.addChildNode(sphere(0.065, .systemCyan, at: SCNVector3(0.3, 0.08, -0.2)))
         }
-        root.position.y = 0.33
+        root.position.y = 0.28
         root.eulerAngles.x = -0.11
         return root
     }

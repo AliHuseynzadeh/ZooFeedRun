@@ -16,6 +16,9 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var speedMultiplier = 1.0
     @Published private(set) var happyZooStars = 0
     @Published private(set) var stickerProgress = 0
+    @Published private(set) var isLevelComplete = false
+    @Published private(set) var highestUnlockedLevel: Int
+    @Published private(set) var levelStarRatings: [Int]
     @Published private(set) var encouragement = "Pick your zoo friends!"
     @Published private(set) var gameState: GameState = .menu
     @Published var lastBannerMessage: String?
@@ -39,12 +42,13 @@ final class GameViewModel: ObservableObject {
     private var audioReady = false
 
     init() {
-        let progressStore = ScoreStore()
-        highScore = progressStore.highScore
-        zooStars = progressStore.zooStars
-        ownedHats = progressStore.ownedHats
-        equippedHat = progressStore.equippedHat
-        animalFeedCounts = Dictionary(uniqueKeysWithValues: AnimalType.allCases.map { ($0, progressStore.animalFeedCount($0)) })
+        highScore = store.highScore
+        zooStars = store.zooStars
+        ownedHats = store.ownedHats
+        equippedHat = store.equippedHat
+        highestUnlockedLevel = store.highestUnlockedLevel
+        levelStarRatings = store.levelStarRatings
+        animalFeedCounts = Dictionary(uniqueKeysWithValues: AnimalType.allCases.map { ($0, store.animalFeedCount($0)) })
         scene.onEvent = { [weak self] event in
             Task { @MainActor [weak self] in
                 self?.handle(event)
@@ -85,6 +89,7 @@ final class GameViewModel: ObservableObject {
         treatsThrown = 0
         happyZooStars = 0
         stickerProgress = 0
+        isLevelComplete = false
         starsEarnedThisRun = 0
         fedAnimalTypes = []
         feverProgress = 0
@@ -225,6 +230,8 @@ final class GameViewModel: ObservableObject {
             if let currentLevel,
                let level = ZooLevel.level(currentLevel),
                animalsFed >= level.feedingGoal {
+                isLevelComplete = true
+                recordLevelProgress()
                 gameState = .gameOver(reason: "\(level.title) complete! You fed \(level.feedingGoal) zoo friends.")
                 scene.stopRun()
                 recordRun()
@@ -248,6 +255,7 @@ final class GameViewModel: ObservableObject {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             if lives == 0 {
                 if case .gameOver = gameState { return }
+                recordLevelProgress()
                 gameState = .gameOver(reason: "Your zoo friends are cheering for you!")
                 scene.stopRun()
                 recordRun()
@@ -270,6 +278,24 @@ final class GameViewModel: ObservableObject {
         didRecordRun = true
         store.record(score: score, animalsFed: animalsFed)
         highScore = store.highScore
+    }
+
+    private func recordLevelProgress() {
+        guard let currentLevel,
+              let level = ZooLevel.level(currentLevel) else { return }
+        let earnedStars: Int
+        if animalsFed >= level.feedingGoal {
+            earnedStars = 3
+        } else if animalsFed >= (level.feedingGoal * 7 + 9) / 10 {
+            earnedStars = 2
+        } else if animalsFed >= (level.feedingGoal * 4 + 9) / 10 {
+            earnedStars = 1
+        } else {
+            earnedStars = 0
+        }
+        store.recordLevelProgress(level: currentLevel, earnedStars: earnedStars, isComplete: isLevelComplete)
+        highestUnlockedLevel = store.highestUnlockedLevel
+        levelStarRatings = store.levelStarRatings
     }
 
     private func showBanner(_ message: String) {

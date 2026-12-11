@@ -8,8 +8,6 @@ struct ContentView: View {
     @State private var showCollection = false
     @State private var showLevels = false
     @State private var showTeam = false
-    @AppStorage("ZooFeedRun.levelStars") private var savedLevelStars = ""
-    @AppStorage("ZooFeedRun.unlockedLevel") private var unlockedLevel = 1
 
     var body: some View {
         GeometryReader { geometry in
@@ -28,7 +26,7 @@ struct ContentView: View {
                 if game.gameState == .menu {
                     MainMenuView(
                         game: game,
-                        unlockedLevel: unlockedLevel,
+                        unlockedLevel: min(game.highestUnlockedLevel, ZooLevel.all.count),
                         onShowLevels: { showLevels = true },
                         onShowTeam: { showTeam = true },
                         onShowCollection: { showCollection = true }
@@ -49,18 +47,13 @@ struct ContentView: View {
             .background(Color(red: 0.16, green: 0.26, blue: 0.2))
         }
         .statusBarHidden()
-        .onReceive(game.$gameState.dropFirst()) { state in
-            if case .gameOver = state {
-                recordLevelProgress()
-            }
-        }
         .sheet(isPresented: $showCollection) {
             collectionSheet
         }
         .sheet(isPresented: $showLevels) {
             LevelMapView(
-                unlockedLevel: unlockedLevel,
-                starRatings: levelStarRatings
+                unlockedLevel: game.highestUnlockedLevel,
+                starRatings: game.levelStarRatings
             ) { level in
                 game.start(level: level.number)
             }
@@ -160,25 +153,6 @@ struct ContentView: View {
             }
             .padding(.top, 5)
 
-            HStack(spacing: 9) {
-                Text(game.isFeverActive ? "⭐ \(game.zooStars)" : "⭐ \(game.zooStars)  \(game.encouragement)")
-                    .font(.system(size: 10, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.45))
-                    .lineLimit(1)
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.black.opacity(0.2))
-                        Capsule()
-                            .fill(LinearGradient(colors: [.pink, .orange, .yellow, .green, .cyan], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: proxy.size.width * CGFloat(game.stickerProgress) / 5)
-                            .shadow(color: .yellow.opacity(game.stickerProgress > 2 ? 0.75 : 0), radius: 6)
-                    }
-                }
-                .frame(height: 10)
-            }
-            .padding(.horizontal, 18).padding(.top, 8)
-            .animation(.spring(response: 0.35), value: game.stickerProgress)
-
             HStack(spacing: 8) {
                 Image(systemName: "rainbow")
                     .foregroundStyle(game.isFeverActive ? .yellow : .white)
@@ -215,6 +189,10 @@ struct ContentView: View {
                 Text("LEVEL \(currentLevel) · FED \(game.animalsFed)/\(level.feedingGoal)")
                     .font(.system(size: 10, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.black.opacity(0.38), in: Capsule())
+                    .overlay(Capsule().stroke(.white.opacity(0.7), lineWidth: 1))
                     .padding(.top, 3)
             }
 
@@ -223,7 +201,7 @@ struct ContentView: View {
                     .padding(.horizontal, 15).padding(.vertical, 9)
                     .background(.black.opacity(0.58), in: Capsule())
                     .overlay(Capsule().stroke(.white.opacity(0.65), lineWidth: 2))
-                    .padding(.top, 12)
+                    .padding(.top, 10)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             Spacer()
@@ -362,9 +340,25 @@ struct ContentView: View {
                     ProgressView(value: nextHatFraction)
                         .tint(.orange)
                 }
+                if game.isLevelComplete,
+                   let currentLevel = game.currentLevel,
+                   currentLevel < ZooLevel.all.count {
+                    Button {
+                        game.start(level: currentLevel + 1)
+                    } label: {
+                        Text("NEXT LEVEL (Level \(currentLevel + 1))")
+                            .font(.system(size: 14, weight: .black, design: .rounded))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .foregroundStyle(.white)
+                            .background(LinearGradient(colors: [Color(red: 0.08, green: 0.56, blue: 0.28), Color(red: 0.18, green: 0.72, blue: 0.36)], startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
+                    }
+                    .buttonStyle(BouncyButtonStyle())
+                    .contentShape(Capsule())
+                }
                 HStack(spacing: 10) {
                     Button(action: game.restart) {
-                        Text("PLAY AGAIN!")
+                        Text("PLAY AGAIN")
                             .font(.system(size: 14, weight: .black, design: .rounded))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
@@ -373,9 +367,24 @@ struct ContentView: View {
                     }
                     .buttonStyle(BouncyButtonStyle())
                     .contentShape(Capsule())
+                }
+                HStack(spacing: 10) {
+                    Button {
+                        game.returnToSelection()
+                        showLevels = true
+                    } label: {
+                        Text("LEVEL MAP")
+                            .font(.system(size: 12, weight: .black, design: .rounded))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .foregroundStyle(.indigo)
+                            .background(.white, in: Capsule())
+                    }
+                    .buttonStyle(BouncyButtonStyle())
+                    .contentShape(Capsule())
                     Button(action: game.returnToSelection) {
-                        Text("CHANGE ANIMALS")
-                            .font(.system(size: 11, weight: .black, design: .rounded))
+                        Text("MAIN MENU")
+                            .font(.system(size: 12, weight: .black, design: .rounded))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
                             .foregroundStyle(.indigo)
@@ -403,34 +412,6 @@ struct ContentView: View {
     private var nextHatFraction: Double {
         guard let nextHat = ZookeeperHat.allCases.first(where: { !game.ownedHats.contains($0) }) else { return 1 }
         return min(1, Double(game.zooStars) / Double(max(1, nextHat.cost)))
-    }
-
-    private var levelStarRatings: [Int] {
-        let saved = savedLevelStars.split(separator: ",").compactMap { Int($0) }
-        return Array((saved + Array(repeating: 0, count: ZooLevel.all.count)).prefix(ZooLevel.all.count))
-    }
-
-    private func recordLevelProgress() {
-        guard let number = game.currentLevel,
-              let level = ZooLevel.level(number),
-              levelStarRatings.indices.contains(number - 1) else { return }
-        let fed = game.animalsFed
-        let earnedStars: Int
-        if fed >= level.feedingGoal {
-            earnedStars = 3
-        } else if fed >= (level.feedingGoal * 7 + 9) / 10 {
-            earnedStars = 2
-        } else if fed >= (level.feedingGoal * 4 + 9) / 10 {
-            earnedStars = 1
-        } else {
-            earnedStars = 0
-        }
-        var ratings = levelStarRatings
-        ratings[number - 1] = max(ratings[number - 1], earnedStars)
-        savedLevelStars = ratings.map { String($0) }.joined(separator: ",")
-        if earnedStars > 0 {
-            unlockedLevel = max(unlockedLevel, min(ZooLevel.all.count, number + 1))
-        }
     }
 
     private var animalTeamSheet: some View {
@@ -531,9 +512,17 @@ struct ContentView: View {
                                     .saturation(game.animalFeedCounts[animal, default: 0] > 0 ? 1 : 0)
                                 Text(animal.title)
                                     .font(.system(size: 10, weight: .black, design: .rounded))
-                                Text(String(repeating: "⭐", count: game.stickerStars(for: animal)))
-                                    .font(.system(size: 9))
-                                    .frame(height: 12)
+                                HStack(spacing: 2) {
+                                    ForEach(0..<3, id: \.self) { index in
+                                        Image(systemName: index < game.stickerStars(for: animal) ? "star.fill" : "star")
+                                            .font(.system(size: 9, weight: .black))
+                                            .foregroundStyle(index < game.stickerStars(for: animal) ? Color(red: 0.65, green: 0.39, blue: 0.02) : Color(red: 0.38, green: 0.42, blue: 0.48))
+                                    }
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(.white.opacity(0.85), in: Capsule())
+                                .accessibilityLabel("\(game.stickerStars(for: animal)) stars")
                             }
                             .frame(maxWidth: .infinity, minHeight: 95)
                             .background(game.animalFeedCounts[animal, default: 0] > 0 ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
@@ -561,7 +550,7 @@ struct ContentView: View {
             Text(value).font(.system(size: 15, weight: .black, design: .rounded))
             Text(label)
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
-                .foregroundStyle(Color(red: 0.2, green: 0.255, blue: 0.333))
+                .foregroundStyle(Color(red: 30.0 / 255, green: 41.0 / 255, blue: 59.0 / 255))
         }
     }
 
@@ -595,7 +584,7 @@ private struct MainMenuView: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 14) {
                 VStack(spacing: 4) {
-                    Text("🦁  ZooFeedRunner_v6  🦒")
+                    Text("🦁  ZooFeedRunner_v7  🦒")
                         .font(.system(size: 27, weight: .black, design: .rounded))
                         .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
                     Text("A happy little run through the zoo!")
@@ -606,8 +595,8 @@ private struct MainMenuView: View {
                 .animation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true), value: logoBounced)
 
                 HStack(spacing: 8) {
-                    statPill("Selected \(game.selectedAnimals.count)/4", icon: "pawprint.fill", tint: Color(red: 0.52, green: 1, blue: 0.66))
-                    statPill("Zoo Stars \(game.zooStars)", icon: "star.circle.fill", tint: .yellow)
+                    statPill("\(game.selectedAnimals.count)/4 Animals", icon: "pawprint.fill", tint: Color(red: 0.52, green: 1, blue: 0.66))
+                    statPill("\(game.zooStars)", icon: "star.circle.fill", tint: .yellow)
                     statPill("Best \(game.highScore)", icon: "trophy.fill", tint: .yellow)
                 }
                 HStack(spacing: 8) {
@@ -709,7 +698,7 @@ private struct MainMenuView: View {
             Text(title)
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.8)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)

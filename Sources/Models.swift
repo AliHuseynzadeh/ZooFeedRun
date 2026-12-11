@@ -208,12 +208,26 @@ struct ScoreStore {
     var zooStars: Int { defaults.integer(forKey: "ZooFeedRun.zooStars") }
 
     var ownedHats: Set<ZookeeperHat> {
-        let saved = defaults.stringArray(forKey: "ZooFeedRun.ownedHats") ?? [ZookeeperHat.safari.rawValue]
+        let saved = defaults.stringArray(forKey: "unlockedHats")
+            ?? defaults.stringArray(forKey: "ZooFeedRun.ownedHats")
+            ?? [ZookeeperHat.safari.rawValue]
         return Set(saved.compactMap(ZookeeperHat.init(rawValue:))).union([.safari])
     }
 
     var equippedHat: ZookeeperHat {
-        ZookeeperHat(rawValue: defaults.string(forKey: "ZooFeedRun.equippedHat") ?? "") ?? .safari
+        let hat = ZookeeperHat(rawValue: defaults.string(forKey: "ZooFeedRun.equippedHat") ?? "") ?? .safari
+        return ownedHats.contains(hat) ? hat : .safari
+    }
+
+    var highestUnlockedLevel: Int {
+        max(1, defaults.integer(forKey: "ZooFeedRun.unlockedLevel"))
+    }
+
+    var levelStarRatings: [Int] {
+        let saved = defaults.string(forKey: "ZooFeedRun.levelStars")?
+            .split(separator: ",")
+            .compactMap { Int($0) } ?? []
+        return Array((saved + Array(repeating: 0, count: ZooLevel.all.count)).prefix(ZooLevel.all.count))
     }
 
     func animalFeedCount(_ animal: AnimalType) -> Int {
@@ -228,7 +242,7 @@ struct ScoreStore {
     func purchaseHat(_ hat: ZookeeperHat) -> Bool {
         guard !ownedHats.contains(hat), zooStars >= hat.cost else { return false }
         defaults.set(zooStars - hat.cost, forKey: "ZooFeedRun.zooStars")
-        defaults.set((ownedHats.union([hat])).map(\.rawValue).sorted(), forKey: "ZooFeedRun.ownedHats")
+        defaults.set((ownedHats.union([hat])).map(\.rawValue).sorted(), forKey: "unlockedHats")
         equipHat(hat)
         return true
     }
@@ -247,5 +261,16 @@ struct ScoreStore {
             defaults.set(score, forKey: "ZooFeedRun.highScore")
         }
         defaults.set(totalAnimalsFed + animalsFed, forKey: "ZooFeedRun.totalAnimalsFed")
+    }
+
+    func recordLevelProgress(level: Int, earnedStars: Int, isComplete: Bool) {
+        guard (1...ZooLevel.all.count).contains(level) else { return }
+        var ratings = levelStarRatings
+        ratings[level - 1] = max(ratings[level - 1], min(3, max(0, earnedStars)))
+        defaults.set(ratings.map { String($0) }.joined(separator: ","), forKey: "ZooFeedRun.levelStars")
+
+        if isComplete || earnedStars > 0 {
+            defaults.set(max(highestUnlockedLevel, level + 1), forKey: "ZooFeedRun.unlockedLevel")
+        }
     }
 }
