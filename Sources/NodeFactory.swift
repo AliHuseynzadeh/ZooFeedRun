@@ -614,10 +614,9 @@ enum NodeFactory {
             let wing = sphere(0.16, side < 0 ? .systemPink : .systemCyan, at: SCNVector3(Float(side * 0.13), 0.04, 0))
             wing.scale = SCNVector3(0.9, 0.75, 0.25)
             root.addChildNode(wing)
-            wing.runAction(.repeatForever(.sequence([
-                .rotateTo(x: 0, y: 0, z: Float(side) * 0.45, duration: 0.18),
-                .rotateTo(x: 0, y: 0, z: Float(side) * -0.45, duration: 0.18)
-            ])))
+            let wingUp = SCNAction.rotateTo(x: 0, y: 0, z: Float(side) * 0.45, duration: 0.18)
+            let wingDown = SCNAction.rotateTo(x: 0, y: 0, z: Float(side) * -0.45, duration: 0.18)
+            wing.runAction(SCNAction.repeatForever(.sequence([wingUp, wingDown])))
         }
         return root
     }
