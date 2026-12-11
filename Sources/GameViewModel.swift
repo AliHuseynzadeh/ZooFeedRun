@@ -34,7 +34,7 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var currentSeason: Season = .spring
 
     let scene = GameScene()
-    private let store = ScoreStore()
+    private let store: ScoreStore
     private var didRecordRun = false
     private var audioEngine: AVAudioEngine?
     private var chimePlayer: AVAudioPlayerNode?
@@ -43,6 +43,7 @@ final class GameViewModel: ObservableObject {
 
     init() {
         let progressStore = ScoreStore()
+        store = progressStore
         highScore = progressStore.highScore
         zooStars = progressStore.zooStars
         ownedHats = progressStore.ownedHats
